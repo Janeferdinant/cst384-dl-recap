@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CST 384 Module 5 — Applications & Research Areas</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --bg-panel: rgba(12, 18, 32, 0.90);
+    --ink: #eef2f9;
+    --muted: #93a4c0;
+    --accent: #ec4899;
+    --accent2: #38bdf8;
+    --gold: #eab308;
+    --border: rgba(255, 255, 255, 0.12);
+    --font-display: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-display);
+    user-select: none;
+  }
+
+  /* 3D Canvas Stage */
+  #stage {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; cursor: grab;
+  }
+  #stage:active { cursor: grabbing; }
+
+  /* Subtle Vignette (No Noise/Grain) */
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(4, 7, 15, 0.78) 100%);
+    z-index: 2;
+  }
+
+  /* Top Cinematic HUD */
+  .top-hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 28px; z-index: 20;
+    background: linear-gradient(to bottom, rgba(7,11,20,0.88), transparent);
+    transition: opacity 0.35s ease;
+  }
+  .brand-pill {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .mod-badge {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 4px;
+    background: rgba(255,255,255,0.08); border: 1px solid var(--accent);
+    color: var(--accent);
+  }
+  .course-title {
+    font-size: 13px; letter-spacing: 0.08em; color: var(--muted);
+    font-weight: 600; text-transform: uppercase;
+  }
+  .mode-group {
+    display: flex; gap: 6px; background: rgba(12,18,32,0.8);
+    padding: 4px; border-radius: 8px; border: 1px solid var(--border);
+  }
+  .mode-btn {
+    background: transparent; border: none; color: var(--muted);
+    font-family: var(--font-mono); font-size: 11px; padding: 6px 12px;
+    border-radius: 5px; cursor: pointer; transition: all 0.2s;
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .mode-btn:hover { color: var(--ink); }
+  .mode-btn.active { background: var(--accent); color: #050810; font-weight: 700; }
+
+  /* Scene Story Overlay (Left-aligned editorial typography) */
+  .story-overlay {
+    position: fixed; top: 84px; left: 32px; max-width: 470px;
+    z-index: 15; pointer-events: none;
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+  .scene-eyebrow {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 8px;
+  }
+  .scene-title {
+    font-size: clamp(26px, 3.2vw, 40px); font-weight: 800; line-height: 1.08;
+    letter-spacing: -0.02em; color: #ffffff; margin-bottom: 12px;
+    text-shadow: 0 4px 24px rgba(0,0,0,0.65);
+  }
+  .scene-desc {
+    font-size: 15px; line-height: 1.6; color: #cfd9eb;
+    background: rgba(8, 13, 24, 0.72); backdrop-filter: blur(8px);
+    padding: 14px 18px; border-radius: 8px;
+    border-left: 3px solid var(--accent);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .scene-formula {
+    margin-top: 10px; font-family: var(--font-mono); font-size: 12.5px;
+    color: var(--gold); background: rgba(7, 11, 20, 0.85);
+    padding: 10px 14px; border-radius: 6px; border: 1px solid rgba(234,179,8,0.3);
+    white-space: pre-wrap; line-height: 1.55;
+  }
+  .scene-cite {
+    margin-top: 8px; font-family: var(--font-mono); font-size: 10.5px;
+    color: var(--muted); opacity: 0.85;
+  }
+
+  /* Interactive Simulation Panel (Right side) */
+  .sim-panel {
+    position: fixed; top: 84px; right: 28px; width: 330px;
+    background: var(--bg-panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; z-index: 18;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .sim-panel.hidden { opacity: 0; pointer-events: none; transform: translateX(20px); }
+  .sim-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .sim-title {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent2);
+  }
+  .sim-reset {
+    background: rgba(255,255,255,0.08); border: 1px solid var(--border);
+    color: var(--ink); font-family: var(--font-mono); font-size: 10px;
+    padding: 3px 8px; border-radius: 4px; cursor: pointer;
+  }
+  .sim-reset:hover { border-color: var(--accent); color: var(--accent); }
+  .sim-row { margin-bottom: 11px; }
+  .sim-label {
+    display: flex; justify-content: space-between; font-size: 12px;
+    color: var(--muted); margin-bottom: 4px; font-family: var(--font-mono);
+  }
+  .sim-label span:last-child { color: var(--ink); font-weight: 600; }
+  .sim-panel input[type="range"] {
+    width: 100%; accent-color: var(--accent); cursor: pointer;
+  }
+  .sim-panel select {
+    width: 100%; background: #0d1526; color: var(--ink);
+    border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px;
+    font-family: var(--font-mono); font-size: 12px;
+  }
+  .sim-readout {
+    margin-top: 10px; padding: 10px 12px; background: rgba(0,0,0,0.45);
+    border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);
+    font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55;
+    color: #dbeafe; white-space: pre-wrap;
+  }
+
+  /* Synchronized Subtitles */
+  .subtitle-box {
+    position: fixed; bottom: 106px; left: 50%; transform: translateX(-50%);
+    max-width: 780px; width: 90%; text-align: center; z-index: 22;
+    pointer-events: none; transition: opacity 0.25s;
+  }
+  .subtitle-box.hidden { opacity: 0; }
+  .subtitle-text {
+    display: inline-block; background: rgba(5, 8, 16, 0.86);
+    color: #ffffff; font-size: 16px; line-height: 1.48;
+    padding: 8px 18px; border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.55);
+  }
+
+  /* Bottom Playback Bar */
+  .controls-bar {
+    position: fixed; bottom: 34px; left: 24px; right: 24px;
+    background: rgba(10, 15, 28, 0.90); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 16px; z-index: 25;
+    display: flex; flex-direction: column; gap: 8px;
+    transition: opacity 0.35s ease;
+  }
+  .timeline-track {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+  }
+  .beat-seg {
+    flex: 1; height: 5px; background: rgba(255,255,255,0.14);
+    border-radius: 3px; cursor: pointer; position: relative; overflow: hidden;
+    transition: height 0.15s;
+  }
+  .beat-seg:hover { height: 8px; }
+  .beat-fill {
+    position: absolute; top: 0; left: 0; bottom: 0; width: 0%;
+    background: var(--accent); transition: width 0.15s linear;
+  }
+  .beat-seg.done .beat-fill { width: 100%; background: var(--accent2); }
+  .controls-row {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; }
+  .ctrl-btn {
+    background: rgba(255,255,255,0.07); border: 1px solid var(--border);
+    color: var(--ink); font-family: var(--font-mono); font-size: 11.5px;
+    padding: 6px 11px; border-radius: 6px; cursor: pointer;
+    transition: all 0.2s; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .ctrl-btn:hover { background: rgba(255,255,255,0.15); border-color: var(--accent); }
+  .ctrl-btn.primary { background: var(--accent); color: #060912; border-color: var(--accent); font-weight: 700; }
+  .ctrl-btn.primary:hover { filter: brightness(1.1); }
+  .ctrl-btn.active { border-color: var(--accent2); color: var(--accent2); background: rgba(255,255,255,0.12); }
+  .time-readout {
+    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+    padding: 0 6px;
+  }
+
+  /* Persistent Always-Visible Author Footer */
+  .author-footer {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 28px;
+    background: rgba(4, 7, 14, 0.94);
+    border-top: 1px solid rgba(255,255,255,0.10);
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 24px; z-index: 100;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em;
+    color: #cbd5e1;
+  }
+  .author-footer .author-name {
+    color: var(--gold); font-weight: 700; letter-spacing: 0.12em;
+  }
+
+  /* Modals (Exam Vault, Transcript, Notes, Overview) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 7, 15, 0.82);
+    backdrop-filter: blur(8px); z-index: 60;
+    display: none; justify-content: center; align-items: center; padding: 24px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 860px; max-height: 82vh;
+    background: #0d1424; border: 1px solid var(--border); border-radius: 12px;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 22px; border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+  }
+  .modal-head h3 { font-size: 16px; letter-spacing: 0.04em; color: #fff; }
+  .modal-body {
+    padding: 18px 22px; overflow-y: auto; flex: 1; user-select: text;
+  }
+  .qa-item {
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .qa-meta {
+    font-family: var(--font-mono); font-size: 10.5px; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px;
+  }
+  .qa-q { font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .qa-a { font-size: 13.5px; line-height: 1.65; color: #cbd5e1; white-space: pre-wrap; }
+  .transcript-row {
+    padding: 10px 12px; border-radius: 6px; margin-bottom: 8px;
+    cursor: pointer; border: 1px solid transparent; transition: all 0.2s;
+  }
+  .transcript-row:hover { background: rgba(255,255,255,0.06); border-color: var(--accent); }
+  .transcript-row.current { background: rgba(255,255,255,0.09); border-left: 3px solid var(--accent); }
+  .search-input {
+    width: 100%; padding: 9px 12px; margin-bottom: 14px;
+    background: #070b14; color: #fff; border: 1px solid var(--border);
+    border-radius: 6px; font-family: var(--font-mono); font-size: 12.5px;
+  }
+
+  /* Start Documentary Splash */
+  .splash {
+    position: fixed; inset: 0; z-index: 80;
+    background: radial-gradient(circle at 30% 30%, #111c33 0%, #050811 75%);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 32px; transition: opacity 0.5s ease;
+  }
+  .splash.hidden { opacity: 0; pointer-events: none; }
+  .splash-code {
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.25em;
+    color: var(--accent); text-transform: uppercase; margin-bottom: 14px;
+  }
+  .splash h1 {
+    font-size: clamp(32px, 5vw, 58px); font-weight: 800; line-height: 1.05;
+    max-width: 820px; margin-bottom: 14px; color: #fff;
+  }
+  .splash p {
+    max-width: 600px; font-size: 16px; color: var(--muted); line-height: 1.6;
+    margin-bottom: 28px;
+  }
+  .splash-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .splash-btn {
+    padding: 13px 28px; border-radius: 8px; font-family: var(--font-mono);
+    font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer; border: none; transition: transform 0.2s, filter 0.2s;
+  }
+  .splash-btn.play { background: var(--accent); color: #050810; }
+  .splash-btn.explore { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid var(--border); }
+  .splash-btn:hover { transform: translateY(-2px); filter: brightness(1.1); }
+  .splash-note {
+    margin-top: 22px; font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+  }
+
+  /* Black screen overlay (Presenter 'B' key) */
+  .blackout {
+    position: fixed; inset: 0 0 28px 0; background: #000; z-index: 75;
+    display: none; justify-content: center; align-items: center;
+    font-family: var(--font-mono); font-size: 12px; color: #334155;
+  }
+  .blackout.active { display: flex; }
+
+  @media (max-width: 900px) {
+    .story-overlay { max-width: calc(100% - 48px); top: 68px; left: 16px; }
+    .sim-panel { display: none; }
+    .sim-panel.mobile-show { display: block; top: auto; bottom: 110px; right: 16px; width: calc(100% - 32px); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+<div class="vignette"></div>
+
+<!-- Top HUD -->
+<header class="top-hud" id="topHud">
+  <div class="brand-pill">
+    <span class="mod-badge">MODULE 5</span>
+    <span class="course-title">CST 384 · Concepts in Deep Learning</span>
+  </div>
+  <div class="mode-group">
+    <button class="mode-btn active" data-mode="documentary" onclick="setMode('documentary')">Documentary</button>
+    <button class="mode-btn" data-mode="explore" onclick="setMode('explore')">Interactive</button>
+    <button class="mode-btn" data-mode="presenter" onclick="setMode('presenter')">Presenter</button>
+  </div>
+</header>
+
+<!-- Editorial Story Overlay -->
+<section class="story-overlay" id="storyOverlay">
+  <div class="scene-eyebrow" id="sceneEyebrow"></div>
+  <h2 class="scene-title" id="sceneTitle"></h2>
+  <div class="scene-desc" id="sceneDesc"></div>
+  <div class="scene-formula" id="sceneFormula" style="display:none;"></div>
+  <div class="scene-cite" id="sceneCite"></div>
+</section>
+
+<!-- Interactive Simulation Panel -->
+<aside class="sim-panel" id="simPanel">
+  <div class="sim-header">
+    <span class="sim-title" id="simTitle">Interactive Simulation</span>
+    <button class="sim-reset" onclick="resetSim()">Reset</button>
+  </div>
+  <div id="simControls"></div>
+  <div class="sim-readout" id="simReadout"></div>
+</aside>
+
+<!-- Synchronized Subtitles -->
+<div class="subtitle-box" id="subtitleBox">
+  <div class="subtitle-text" id="subtitleText"></div>
+</div>
+
+<!-- Playback Controls -->
+<div class="controls-bar" id="controlsBar">
+  <div class="timeline-track" id="timelineTrack"></div>
+  <div class="controls-row">
+    <div class="ctrl-group">
+      <button class="ctrl-btn primary" id="playBtn" onclick="togglePlay()">▶ Play</button>
+      <button class="ctrl-btn" onclick="prevScene()" title="Previous Scene (Left Arrow)">◀ Prev</button>
+      <button class="ctrl-btn" onclick="nextScene()" title="Next Scene (Right Arrow)">Next ▶</button>
+      <span class="time-readout" id="sceneCounter">1 / 1</span>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn active" id="voiceBtn" onclick="toggleVoice()" title="Toggle Voice Narration (V)">Voice: ON</button>
+      <button class="ctrl-btn active" id="subBtn" onclick="toggleSubs()" title="Toggle Subtitles (C)">CC: ON</button>
+      <select class="ctrl-btn" id="speedSelect" onchange="setSpeed(this.value)" title="Playback Speed">
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+      </select>
+      <button class="ctrl-btn" onclick="openModal('examModal')" title="Solved KTU Exam Questions">Solved Q&amp;A</button>
+      <button class="ctrl-btn" onclick="openModal('transcriptModal')" title="Searchable Transcript &amp; Export (T)">Transcript</button>
+      <button class="ctrl-btn" onclick="openModal('notesModal')" title="Presenter Notes (N)">Notes</button>
+      <button class="ctrl-btn" onclick="toggleFullscreen()" title="Fullscreen (F)">⛶</button>
+    </div>
+  </div>
+</div>
+
+<!-- Start Splash -->
+<div class="splash" id="splash">
+  <div class="splash-code">CST 384 · APJ ABDUL KALAM TECHNOLOGICAL UNIVERSITY · MODULE 5</div>
+  <h1>Module 5: Applications & Research Areas</h1>
+  <p>Computer Vision, Speech Recognition, NLP, Word2Vec & GloVe Embeddings, Autoencoders, Representation Learning, Boltzmann Machines vs Deep Belief Networks, and Solved Q9–Q10 & Q19–Q20.</p>
+  <div class="splash-actions">
+    <button class="splash-btn play" onclick="startExperience('documentary')">▶ Play Narrated Documentary</button>
+    <button class="splash-btn explore" onclick="startExperience('explore')">Explore Interactive 3D</button>
+  </div>
+  <div class="splash-note">Clean Voice Narration Only (Zero Background Noise) · Interactive 3D Simulations · Solved KTU Exam Vault</div>
+</div>
+
+<!-- Blackout Screen -->
+<div class="blackout" id="blackout">Screen paused (Press B to resume)</div>
+
+<!-- Solved Exam Vault Modal -->
+<div class="modal-backdrop" id="examModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Solved KTU Exam Questions — MODULE 5</h3>
+      <button class="ctrl-btn" onclick="closeModals()">✕ Close</button>
+    </div>
+    <div class="modal-body">
+      <input class="search-input" id="examSearch" placeholder="Search questions, formulas, or concepts..." oninput="renderExamVault(this.value)">
+      <div id="examList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Transcript Modal -->
+<div class="modal-backdrop" id="transcriptModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Synchronized Narration Transcript</h3>
+      <div class="ctrl-group">
+        <button class="ctrl-btn" onclick="exportTranscript('txt')">⬇ TXT</button>
+        <button class="ctrl-btn" onclick="exportTranscript('srt')">⬇ SRT</button>
+        <button class="ctrl-btn" onclick="exportTranscript('vtt')">⬇ VTT</button>
+        <button class="ctrl-btn" onclick="closeModals()">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <input class="search-input" id="transcriptSearch" placeholder="Filter transcript segments..." oninput="renderTranscript(this.value)">
+      <div id="transcriptList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Speaker Notes Modal -->
+<div class="modal-backdrop" id="notesModal" onclick="if(event.target===this)closeModals()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Presenter Notes &amp; Keyboard Shortcuts</h3>
+      <button class="ctrl-btn" onclick="closeModals()">✕ Close</button>
+    </div>
+    <div class="modal-body" id="notesBody"></div>
+  </div>
+</div>
+
+<!-- Persistent Author Footer -->
+<footer class="author-footer">
+  <span>CST 384 — Concepts in Deep Learning | MODULE 5</span>
+  <span class="author-name">Jane Rose NF, Asst Prof, CSE</span>
+</footer>
+
+<script>
+const MODULE_DATA = {"moduleId": 5, "simTitle": "3D Word Embedding Analogy Lab", "simDefaults": {"analogy": "royalty"}, "simControls": [{"key": "analogy", "label": "Semantic Vector Analogy", "type": "select", "options": [{"v": "royalty", "l": "King − Man + Woman ≈ Queen"}, {"v": "capitals", "l": "Paris − France + India ≈ New Delhi"}]}], "scenes": [{"tag": "NLP & WORD EMBEDDINGS · CO5 · Q19(a)", "title": "Word2Vec (CBOW & Skip-Gram) and GloVe", "summary": "Dense word embeddings map language into continuous geometry where semantic relationships become linear vector arithmetic.", "formula": "Word2Vec: CBOW (Context → Center) | Skip-Gram (Center → Context)\nGloVe Objective: w_i^T · w_j + b_i + b_j ≈ log(X_ij)\nvec('King') - vec('Man') + vec('Woman') ≈ vec('Queen')", "cite": "Source: Aggarwal Sec. 2.6, 2.9; Pennington et al. (2014); KTU Q19(a)", "visual": "embeddings", "cam": [0.45, 0.25, 5.8], "narration": "Module Five brings deep learning into real-world applications and frontier research. In Natural Language Processing, word embeddings replace sparse one-hot vectors with dense geometric coordinates. Word2Vec uses two shallow architectures: Continuous Bag-of-Words predicts a center word from its context, while Skip-Gram predicts surrounding context from a center word. GloVe instead factorizes the global word co-occurrence matrix. Switch analogies on the right to see how meaning becomes geometry: subtracting Man from King and adding Woman lands directly on Queen."}, {"tag": "SPEECH & VISION · Q9 & Q20(a)", "title": "Speech Recognition & Representation Learning", "summary": "Modern Speech Recognition transforms audio into spectrograms and MFCCs, combining CNNs, LSTMs, Attention, and CTC Loss. Representation Learning enables transfer learning across vision domains.", "formula": "Speech Pipeline: Audio → MFCC/Spectrogram → CNN → LSTM/Attention → CTC Loss\nTransfer Learning: ImageNet ResNet-50 → Fine-tune on Medical X-Rays", "cite": "Source: Goodfellow et al. Sec. 12.2–12.4; KTU Model Paper Q9, Q20(a)", "visual": "cnn_conv", "cam": [0.55, 0.3, 6.0], "narration": "In Speech Recognition, raw waveforms are converted into time-frequency spectrograms or MFCCs. Convolutional layers extract local acoustic phoneme patterns, recurrent or attention layers capture temporal context, and Connectionist Temporal Classification loss aligns variable-length audio to text—powering systems like DeepSpeech and Whisper. Similarly, in Computer Vision, representation learning replaces hand-crafted features like SIFT and HOG with end-to-end learned hierarchies, allowing a pre-trained ResNet-50 to be fine-tuned on just hundreds of medical X-rays."}, {"tag": "UNSUPERVISED LEARNING · Q10 & Q19(b)", "title": "Autoencoders & Computer Vision Trade-offs", "summary": "Autoencoders compress inputs through an encoder bottleneck z and reconstruct them via a decoder—enabling anomaly detection, denoising, and dimensionality reduction without labels.", "formula": "Encoder: z = f_enc(x)   |   Decoder: x̂ = f_dec(z)\nLoss: L = || x - x̂ ||²   (High Error → Anomaly Alert)", "cite": "Source: Aggarwal Sec. 4.10; KTU Model Paper Q10, Q19(b)", "visual": "autoencoder", "cam": [0.4, 0.25, 6.2], "narration": "An Autoencoder is an unsupervised hourglass network: the encoder compresses high-dimensional input x into a compact latent bottleneck z, and the decoder reconstructs x-hat by minimizing squared reconstruction error. In manufacturing quality control, an autoencoder trained only on defect-free wafers flags any defective unit by its spike in reconstruction error. While merits include unsupervised feature learning, denoising, and anomaly detection, demerits include blurry MSE reconstructions and lower generative sharpness compared to GANs."}, {"tag": "GENERATIVE FOUNDATIONS · Q20(b)", "title": "Boltzmann Machines vs. Deep Belief Networks", "summary": "Boltzmann Machines are energy-based stochastic models trained via slow MCMC sampling. Stacking Restricted Boltzmann Machines created Deep Belief Networks—the 2006 catalyst for modern deep learning.", "formula": "Boltzmann Machine: Unrestricted bipartite graph (intractable MCMC)\nDeep Belief Network (DBN): Stacked RBMs + Greedy Layer-wise Pre-training", "cite": "Source: Goodfellow et al. Sec. 20.1, 20.3; KTU Model Paper Q20(b)", "visual": "autoencoder", "cam": [-0.5, 0.32, 6.0], "narration": "We conclude with the generative pioneers of deep learning. A Boltzmann Machine is an energy-based stochastic network where all visible and hidden units interconnect, making exact training computationally intractable. Removing intra-layer connections yields a Restricted Boltzmann Machine, and stacking multiple RBMs forms a Deep Belief Network. Introduced by Geoffrey Hinton in 2006 using greedy layer-wise pre-training followed by backpropagation fine-tuning, DBNs proved that deep networks could be trained effectively—igniting the modern AI era. Open the Solved Q and A tab to review all Module Five exam answers."}], "examQA": [{"code": "Part A · Q9", "marks": "3 Marks", "q": "Illustrate the use of Deep Learning concepts in Speech Recognition.", "a": "Pipeline: Raw audio → Spectrogram/MFCC extraction → CNN (local acoustic phoneme features) → RNN/LSTM (temporal dependencies) → Attention/Transformer → CTC Loss (variable-length audio-to-text alignment). Models: Baidu DeepSpeech, OpenAI Whisper."}, {"code": "Part A · Q10", "marks": "3 Marks", "q": "What is an Autoencoder? Give one application.", "a": "An unsupervised neural network with Encoder (x → compressed bottleneck z) and Decoder (z → reconstructed x̂), minimizing ||x - x̂||² without labels.\nApplication: Anomaly detection in manufacturing (trained on normal products; high reconstruction error flags defects)."}, {"code": "Part B · Q19(a)", "marks": "8 Marks", "q": "Explain any two Word Embedding techniques.", "a": "1. Word2Vec (Mikolov 2013): Predictive shallow 2-layer NN with CBOW (context→center) and Skip-Gram (center→context, better for rare words). Encodes analogies: vec('king')-vec('man')+vec('woman') ≈ vec('queen').\n2. GloVe (Pennington 2014): Count-based factorization of global co-occurrence matrix: w_i^T·w_j + b_i + b_j ≈ log(X_ij). Captures global corpus statistics and trains fast."}, {"code": "Part B · Q19(b)", "marks": "6 Marks", "q": "Explain the merits and demerits of Autoencoders in Computer Vision.", "a": "Merits: Unsupervised feature learning, dimensionality reduction, image denoising, anomaly detection, generative VAEs, pre-training when labels are scarce.\nDemerits: Blurry reconstructions (MSE averages modes), unstructured latent space, lower generative quality than GANs, suboptimal vs supervised features when labels exist."}, {"code": "Part B · Q20(a)", "marks": "7 Marks", "q": "Illustrate the use of Representation Learning in object classification.", "a": "Replaces manual SIFT/HOG feature engineering with end-to-end CNN learning: raw pixels → edges → object parts → semantic classes. Enables Transfer Learning: pre-train ResNet-50 on ImageNet (1.2M images), freeze early layers, and fine-tune final layers on 500 medical X-rays with high accuracy."}, {"code": "Part B · Q20(b)", "marks": "7 Marks", "q": "Compare Boltzmann Machine with Deep Belief Network (DBN).", "a": "Boltzmann Machine: Single unrestricted energy-based bipartite graph; very slow MCMC/Contrastive Divergence training; poor scalability.\nDeep Belief Network (DBN): Stack of Restricted Boltzmann Machines (no intra-layer links); tractable greedy layer-wise pre-training + backprop fine-tuning; efficient upward pass; historically launched deep learning (Hinton 2006)."}]};
+
+// =========================================================================
+// STATE & AUDIO-FREE NARRATION ENGINE (Pure SpeechSynthesis, Zero Bg Noise)
+// =========================================================================
+let currentScene = 0;
+let isPlaying = false;
+let playbackMode = 'documentary';
+let voiceEnabled = true;
+let subsEnabled = true;
+let speechRate = 1.0;
+let sceneProgress = 0;
+let sceneTimer = null;
+let lastFrameTime = performance.now();
+let animTime = 0;
+
+// Camera orbit state
+let camYaw = 0.45, camPitch = 0.32, camDist = 6.2;
+let targetYaw = 0.45, targetPitch = 0.32, targetDist = 6.2;
+let dragging = false, lastX = 0, lastY = 0;
+
+// Simulation parameters (per-module)
+let simState = JSON.parse(JSON.stringify(MODULE_DATA.simDefaults));
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+let W = window.innerWidth, H = window.innerHeight;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Pointer orbit controls
+canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener('mouseup', () => dragging = false);
+window.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  targetYaw += (e.clientX - lastX) * 0.007;
+  targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch + (e.clientY - lastY) * 0.007));
+  lastX = e.clientX; lastY = e.clientY;
+});
+canvas.addEventListener('wheel', e => {
+  targetDist = Math.max(3.2, Math.min(12, targetDist + e.deltaY * 0.003));
+}, { passive: true });
+
+// =========================================================================
+// 3D PROJECTION HELPERS
+// =========================================================================
+function project(x, y, z) {
+  const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+  const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+  let x1 = x * cy - z * sy;
+  let z1 = x * sy + z * cy;
+  let y2 = y * cp - z1 * sp;
+  let z2 = y * sp + z1 * cp + camDist;
+  if (z2 < 0.2) z2 = 0.2;
+  const fov = Math.min(W, H) * 0.92;
+  const scale = fov / z2;
+  return { x: W * 0.54 + x1 * scale, y: H * 0.50 - y2 * scale, s: scale, z: z2 };
+}
+
+function drawLine3D(a, b, color, width = 1.2) {
+  const p1 = project(a[0], a[1], a[2]);
+  const p2 = project(b[0], b[1], b[2]);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+}
+
+function drawPoint3D(p, radius, color, label = '') {
+  const pr = project(p[0], p[1], p[2]);
+  const r = Math.max(2, radius * (pr.s / 130));
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(pr.x, pr.y, r, 0, Math.PI * 2);
+  ctx.fill();
+  if (label) {
+    ctx.font = '600 11px Consolas, monospace';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(label, pr.x + r + 5, pr.y + 4);
+  }
+  return pr;
+}
+
+function drawGridFloor(y = -1.6) {
+  const col = 'rgba(148, 163, 184, 0.10)';
+  for (let i = -4; i <= 4; i++) {
+    drawLine3D([i, y, -4], [i, y, 4], col, 1);
+    drawLine3D([-4, y, i], [4, y, i], col, 1);
+  }
+}
+
+// =========================================================================
+// PROCEDURAL 3D VISUALIZERS (PER VISUAL TYPE)
+// =========================================================================
+function renderVisual(visualType, t) {
+  // Clean dark studio gradient background (NO noise/grain)
+  const bgGrad = ctx.createRadialGradient(W * 0.55, H * 0.45, 40, W * 0.55, H * 0.5, Math.max(W, H) * 0.75);
+  bgGrad.addColorStop(0, '#101b33');
+  bgGrad.addColorStop(1, '#060a13');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  drawGridFloor(-1.8);
+
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  const accent2 = getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim();
+
+  if (visualType === 'paradigms') {
+    // 3 orbiting clusters: Supervised, Unsupervised, Reinforcement
+    const centers = [
+      { pos: [-2.1, 0.2, 0], col: accent, label: 'SUPERVISED (Labels)' },
+      { pos: [0, 0.6, -1.6], col: accent2, label: 'UNSUPERVISED (Clusters)' },
+      { pos: [2.1, 0.2, 0.4], col: '#eab308', label: 'REINFORCEMENT (Rewards)' }
+    ];
+    centers.forEach((c, idx) => {
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + t * (0.5 + idx * 0.15);
+        const rad = 0.55 + 0.22 * Math.sin(i * 2.1 + t);
+        const px = c.pos[0] + Math.cos(ang) * rad;
+        const py = c.pos[1] + Math.sin(ang * 1.5) * 0.45;
+        const pz = c.pos[2] + Math.sin(ang) * rad;
+        drawLine3D(c.pos, [px, py, pz], 'rgba(255,255,255,0.12)', 1);
+        drawPoint3D([px, py, pz], 3.5, c.col);
+      }
+      drawPoint3D(c.pos, 9, c.col, c.label);
+    });
+  } else if (visualType === 'bias_variance') {
+    // 3D Bias-Variance Surface & U-shaped Test Error Curve
+    const comp = simState.complexity || 5;
+    const ptsTrain = [], ptsTest = [];
+    for (let i = 0; i <= 24; i++) {
+      const c = 1 + (i / 24) * 9;
+      const x = -2.8 + (i / 24) * 5.6;
+      const bias2 = 2.6 * Math.exp(-0.55 * c);
+      const variance = 0.035 * Math.pow(c, 1.85);
+      const trainErr = 2.2 * Math.exp(-0.5 * c) + 0.08;
+      const testErr = bias2 + variance + 0.22;
+      ptsTrain.push([x, trainErr - 1.0, -0.8]);
+      ptsTest.push([x, testErr - 1.0, 0.8]);
+    }
+    for (let i = 0; i < ptsTrain.length - 1; i++) {
+      drawLine3D(ptsTrain[i], ptsTrain[i+1], accent2, 2.5);
+      drawLine3D(ptsTest[i], ptsTest[i+1], accent, 3.0);
+      if (i % 3 === 0) drawLine3D(ptsTrain[i], ptsTest[i], 'rgba(255,255,255,0.12)', 1);
+    }
+    const idx = Math.min(24, Math.max(0, Math.round(((comp - 1) / 9) * 24)));
+    drawPoint3D(ptsTrain[idx], 7, accent2, 'Train Error');
+    drawPoint3D(ptsTest[idx], 8, accent, 'Test Error (Bias²+Var)');
+  } else if (visualType === 'pagerank') {
+    // Directed Web Graph with PageRank node scaling
+    const nodes = [
+      { p: [0, 0.7, 0], r: 12, l: 'Hub Node (High PR)' },
+      { p: [-2.2, 0.2, 1.0], r: 7, l: 'Node A' },
+      { p: [2.2, 0.4, 0.9], r: 8, l: 'Node B' },
+      { p: [-1.5, -0.5, -1.6], r: 6, l: 'Node C' },
+      { p: [1.6, -0.4, -1.5], r: 7, l: 'Node D' },
+      { p: [0, -1.0, 1.8], r: 5, l: 'Node E' }
+    ];
+    const edges = [[1,0],[2,0],[3,0],[4,0],[5,1],[5,2],[1,3],[2,4],[4,2]];
+    edges.forEach(([u, v], i) => {
+      drawLine3D(nodes[u].p, nodes[v].p, 'rgba(148,163,184,0.35)', 1.5);
+      const frac = (t * 0.45 + i * 0.17) % 1;
+      const px = nodes[u].p[0] + (nodes[v].p[0] - nodes[u].p[0]) * frac;
+      const py = nodes[u].p[1] + (nodes[v].p[1] - nodes[u].p[1]) * frac;
+      const pz = nodes[u].p[2] + (nodes[v].p[2] - nodes[u].p[2]) * frac;
+      drawPoint3D([px, py, pz], 3.5, '#eab308');
+    });
+    nodes.forEach((n, i) => drawPoint3D(n.p, n.r, i === 0 ? accent : accent2, n.l));
+  } else if (visualType === 'xor_warp') {
+    // 2D XOR points lifted into 3D space via hidden layer warp
+    const warp = simState.warp !== undefined ? simState.warp : (0.5 + 0.5 * Math.sin(t * 0.8));
+    const pts = [
+      { x: -1.4, z: -1.4, cls: 0, l: '(0,0)→0' },
+      { x:  1.4, z:  1.4, cls: 0, l: '(1,1)→0' },
+      { x: -1.4, z:  1.4, cls: 1, l: '(0,1)→1' },
+      { x:  1.4, z: -1.4, cls: 1, l: '(1,0)→1' }
+    ];
+    // Separating plane at y = 0.2 when warped
+    const planeY = 0.25 * warp;
+    for (let i = -2; i <= 2; i++) {
+      drawLine3D([-2, planeY, i], [2, planeY, i], 'rgba(234,179,8,0.22)', 1);
+      drawLine3D([i, planeY, -2], [i, planeY, 2], 'rgba(234,179,8,0.22)', 1);
+    }
+    pts.forEach(pt => {
+      const y = pt.cls === 1 ? 1.15 * warp : -0.65 * warp;
+      drawLine3D([pt.x, -1.8, pt.z], [pt.x, y, pt.z], 'rgba(255,255,255,0.18)', 1);
+      drawPoint3D([pt.x, y, pt.z], 10, pt.cls === 1 ? accent : accent2, pt.l);
+    });
+  } else if (visualType === 'mlp_backprop') {
+    // 2-2-1 MLP from Q14(a) with forward (cyan) & backward (amber) signal pulses
+    const layers = [
+      [[-2.2, 0.8, 0], [-2.2, -0.8, 0]],
+      [[0, 0.9, 0.3], [0, -0.9, -0.3]],
+      [[2.2, 0, 0]]
+    ];
+    const labels = [['x1=-1', 'x2=+1'], ['z1', 'z2'], ['y (Target +1)']];
+    for (let l = 0; l < layers.length - 1; l++) {
+      layers[l].forEach(a => {
+        layers[l+1].forEach(b => {
+          drawLine3D(a, b, 'rgba(148,163,184,0.38)', 1.8);
+          const fFwd = (t * 0.65) % 1;
+          drawPoint3D([a[0]+(b[0]-a[0])*fFwd, a[1]+(b[1]-a[1])*fFwd, a[2]+(b[2]-a[2])*fFwd], 3.5, accent2);
+          const fBwd = 1 - ((t * 0.65 + 0.5) % 1);
+          drawPoint3D([a[0]+(b[0]-a[0])*fBwd, a[1]+(b[1]-a[1])*fBwd, a[2]+(b[2]-a[2])*fBwd], 3.2, '#eab308');
+        });
+      });
+    }
+    layers.forEach((lay, li) => lay.forEach((p, ni) => {
+      drawPoint3D(p, 11, li === 2 ? accent : (li === 1 ? '#eab308' : accent2), labels[li][ni]);
+    }));
+  } else if (visualType === 'loss_surface') {
+    // 3D Gradient Descent Valley with Momentum ball
+    for (let xi = -3; xi <= 3; xi += 0.6) {
+      for (let zi = -3; zi <= 3; zi += 0.6) {
+        const y = 0.14 * xi * xi + 0.42 * zi * zi - 1.3;
+        if (xi + 0.6 <= 3) {
+          const y2 = 0.14 * (xi+0.6)**2 + 0.42 * zi * zi - 1.3;
+          drawLine3D([xi, y, zi], [xi+0.6, y2, zi], 'rgba(56, 189, 248, 0.25)', 1);
+        }
+        if (zi + 0.6 <= 3) {
+          const y3 = 0.14 * xi * xi + 0.42 * (zi+0.6)**2 - 1.3;
+          drawLine3D([xi, y, zi], [xi, y3, zi+0.6], 'rgba(249, 115, 22, 0.25)', 1);
+        }
+      }
+    }
+    const phase = (t * 0.5) % 1;
+    const bx = 2.6 * (1 - phase);
+    const bz = 1.6 * Math.exp(-3 * phase) * Math.cos(phase * 14);
+    const by = 0.14 * bx * bx + 0.42 * bz * bz - 1.15;
+    drawPoint3D([bx, by, bz], 9, '#eab308', 'SGD + Momentum');
+  } else if (visualType === 'cnn_conv') {
+    // 3D Feature Map Tensor Stack + Sliding Convolution Kernel
+    const stacks = [
+      { x: -2.4, s: 1.5, d: 3, col: accent2, l: 'Input (112×112×3)' },
+      { x: -0.3, s: 1.1, d: 5, col: accent, l: 'Conv + ReLU (54×54×64)' },
+      { x:  1.7, s: 0.7, d: 6, col: '#eab308', l: 'MaxPool (27×27×64)' }
+    ];
+    stacks.forEach((st, si) => {
+      for (let k = 0; k < st.d; k++) {
+        const ox = st.x + k * 0.16;
+        const h = st.s;
+        const c = [[ox,-h,-h],[ox,h,-h],[ox,h,h],[ox,-h,h]];
+        for (let e = 0; e < 4; e++) drawLine3D(c[e], c[(e+1)%4], st.col, 1.5);
+      }
+      drawPoint3D([st.x, st.s + 0.35, 0], 4, st.col, st.l);
+    });
+    // Animated scanning kernel patch
+    const ky = Math.sin(t * 1.4) * 0.8;
+    const kz = Math.cos(t * 0.9) * 0.8;
+    const patch = [[-2.0, ky-0.35, kz-0.35],[-2.0, ky+0.35, kz-0.35],[-2.0, ky+0.35, kz+0.35],[-2.0, ky-0.35, kz+0.35]];
+    for (let e = 0; e < 4; e++) drawLine3D(patch[e], patch[(e+1)%4], '#ffffff', 2.2);
+    drawLine3D([-2.0, ky, kz], [-0.3, ky*0.6, kz*0.6], '#ffffff', 1.2);
+  } else if (visualType === 'softmax_bars') {
+    // 3D Softmax Probability Pillars for Q15(b)
+    const logits = [simState.x0 ?? -1, simState.x1 ?? 0, simState.x2 ?? 3, simState.x3 ?? 5];
+    const exps = logits.map(v => Math.exp(v));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    const probs = exps.map(e => e / sum);
+    probs.forEach((p, i) => {
+      const x = -2.1 + i * 1.4;
+      const h = Math.max(0.08, p * 3.2);
+      const col = p === Math.max(...probs) ? accent : accent2;
+      drawLine3D([x, -1.6, 0], [x, -1.6 + h, 0], col, 14);
+      drawPoint3D([x, -1.6 + h + 0.25, 0], 6, '#eab308', `x${i}=${logits[i]} (${(p*100).toFixed(1)}%)`);
+    });
+  } else if (visualType === 'rnn_unfold') {
+    // Unfolded Computational Graph h(0) -> h(1) -> h(2) -> h(3) -> h(4)
+    const steps = 5;
+    for (let i = 0; i < steps; i++) {
+      const x = -2.6 + i * 1.3;
+      const hPos = [x, 0.2, 0];
+      const xPos = [x, -1.2, 0.3];
+      const yPos = [x, 1.5, -0.3];
+      drawLine3D(xPos, hPos, accent2, 1.8);
+      drawLine3D(hPos, yPos, '#eab308', 1.8);
+      if (i < steps - 1) {
+        drawLine3D(hPos, [x + 1.3, 0.2, 0], accent, 2.6);
+        const f = (t * 0.9) % 1;
+        drawPoint3D([x + 1.3 * f, 0.2, 0], 4, '#ffffff');
+      }
+      drawPoint3D(xPos, 6, accent2, `x(${i+1})`);
+      drawPoint3D(hPos, 10, accent, `h(${i+1})`);
+      drawPoint3D(yPos, 6, '#eab308', `y(${i+1})`);
+    }
+  } else if (visualType === 'lstm_highway') {
+    // Dual Track: Top Cell State Highway C_t vs Vanishing/Exploding RNN track
+    const eig = simState.eigenvalue || 0.75;
+    const steps = 6;
+    for (let i = 0; i < steps; i++) {
+      const x = -2.8 + i * 1.12;
+      // Top LSTM Highway (constant amplitude)
+      if (i < steps - 1) drawLine3D([x, 1.1, 0], [x+1.12, 1.1, 0], '#22c55e', 4.0);
+      drawPoint3D([x, 1.1, 0], 8, '#22c55e', i === 0 ? 'LSTM Cell State C_t (Stable)' : '');
+      // Bottom Vanilla RNN gradient magnitude ~ eig^i
+      const mag = Math.min(2.2, Math.max(0.05, Math.pow(eig, i)));
+      const y = -0.9 + (mag - 0.5) * 0.7;
+      if (i < steps - 1) {
+        const mag2 = Math.min(2.2, Math.max(0.05, Math.pow(eig, i+1)));
+        drawLine3D([x, y, 0], [x+1.12, -0.9 + (mag2 - 0.5)*0.7, 0], accent, 2.5);
+      }
+      drawPoint3D([x, y, 0], Math.max(3, 7 * Math.min(1.5, mag)), accent, i === steps-1 ? `RNN Grad: ${Math.pow(eig, i).toFixed(2)}` : '');
+    }
+  } else if (visualType === 'embeddings') {
+    // 3D Word2Vec / GloVe Semantic Vector Space with Analogy Parallelogram
+    const pair = simState.analogy || 'royalty';
+    const sets = {
+      royalty: [
+        { p: [-1.4, -0.5, -0.6], l: 'Man', c: accent2 },
+        { p: [-1.4,  1.1, -0.6], l: 'King', c: accent },
+        { p: [ 1.4, -0.5,  0.6], l: 'Woman', c: accent2 },
+        { p: [ 1.4,  1.1,  0.6], l: 'Queen', c: '#eab308' }
+      ],
+      capitals: [
+        { p: [-1.5, -0.5, -0.5], l: 'France', c: accent2 },
+        { p: [-1.5,  1.1, -0.5], l: 'Paris', c: accent },
+        { p: [ 1.5, -0.5,  0.5], l: 'India', c: accent2 },
+        { p: [ 1.5,  1.1,  0.5], l: 'New Delhi', c: '#eab308' }
+      ]
+    };
+    const w = sets[pair];
+    drawLine3D(w[0].p, w[1].p, accent, 2.5);
+    drawLine3D(w[2].p, w[3].p, '#eab308', 2.5);
+    drawLine3D(w[0].p, w[2].p, 'rgba(255,255,255,0.28)', 1.5);
+    drawLine3D(w[1].p, w[3].p, 'rgba(255,255,255,0.28)', 1.5);
+    w.forEach(pt => drawPoint3D(pt.p, 10, pt.c, pt.l));
+    // Background vocabulary cloud
+    for (let i = 0; i < 24; i++) {
+      const a = i * 1.7 + t * 0.1;
+      drawPoint3D([Math.cos(a)*2.6, Math.sin(i*1.3)*1.3, Math.sin(a)*2.2], 2.5, 'rgba(148,163,184,0.35)');
+    }
+  } else if (visualType === 'autoencoder') {
+    // Hourglass 3D Autoencoder: Input -> Latent Bottleneck -> Reconstruction
+    const rings = [
+      { x: -2.6, r: 1.4, n: 10, c: accent2, l: 'Input x' },
+      { x: -1.3, r: 0.9, n: 6,  c: accent2, l: 'Encoder' },
+      { x:  0.0, r: 0.35,n: 3,  c: '#eab308', l: 'Bottleneck z' },
+      { x:  1.3, r: 0.9, n: 6,  c: accent, l: 'Decoder' },
+      { x:  2.6, r: 1.4, n: 10, c: accent, l: 'Reconstructed x̂' }
+    ];
+    const pts = rings.map(rg => {
+      const arr = [];
+      for (let i = 0; i < rg.n; i++) {
+        const a = (i / rg.n) * Math.PI * 2 + t * 0.25;
+        arr.push([rg.x, Math.cos(a)*rg.r, Math.sin(a)*rg.r]);
+      }
+      return arr;
+    });
+    for (let r = 0; r < pts.length - 1; r++) {
+      pts[r].forEach(p1 => pts[r+1].forEach(p2 => drawLine3D(p1, p2, 'rgba(148,163,184,0.14)', 1)));
+    }
+    pts.forEach((arr, r) => {
+      arr.forEach(p => drawPoint3D(p, 5, rings[r].c));
+      drawPoint3D([rings[r].x, rings[r].r + 0.4, 0], 4, rings[r].c, rings[r].l);
+    });
+  }
+}
+
+// =========================================================================
+// MAIN ANIMATION LOOP
+// =========================================================================
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+  lastFrameTime = now;
+  animTime += dt;
+
+  // Smooth camera interpolation + gentle cinematic drift in documentary mode
+  if (playbackMode === 'documentary' && !dragging) {
+    targetYaw += dt * 0.14;
+  }
+  camYaw += (targetYaw - camYaw) * 0.08;
+  camPitch += (targetPitch - camPitch) * 0.08;
+  camDist += (targetDist - camDist) * 0.08;
+
+  const sc = MODULE_DATA.scenes[currentScene];
+  renderVisual(sc.visual, animTime);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// =========================================================================
+// SCENE MANAGEMENT & SPEECH SYNTHESIS SYNCHRONIZATION
+// =========================================================================
+function buildTimeline() {
+  const track = document.getElementById('timelineTrack');
+  track.innerHTML = '';
+  MODULE_DATA.scenes.forEach((sc, idx) => {
+    const seg = document.createElement('div');
+    seg.className = 'beat-seg' + (idx < currentScene ? ' done' : '');
+    seg.title = `Scene ${idx+1}: ${sc.title}`;
+    seg.onclick = () => goToScene(idx, isPlaying);
+    const fill = document.createElement('div');
+    fill.className = 'beat-fill';
+    fill.id = `beatFill_${idx}`;
+    seg.appendChild(fill);
+    track.appendChild(seg);
+  });
+}
+
+function stopNarration() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (sceneTimer) { clearInterval(sceneTimer); sceneTimer = null; }
+}
+
+function speakCurrentScene() {
+  stopNarration();
+  const sc = MODULE_DATA.scenes[currentScene];
+  const fill = document.getElementById(`beatFill_${currentScene}`);
+  sceneProgress = 0;
+
+  // Estimate duration from word count if SpeechSynthesis unavailable or muted
+  const words = sc.narration.split(/\s+/).length;
+  const estMs = Math.max(4500, (words / (2.35 * speechRate)) * 1000);
+  const startTs = performance.now();
+
+  sceneTimer = setInterval(() => {
+    if (!isPlaying) return;
+    const elapsed = performance.now() - startTs;
+    sceneProgress = Math.min(100, (elapsed / estMs) * 100);
+    if (fill) fill.style.width = sceneProgress + '%';
+    if (!voiceEnabled && elapsed >= estMs) {
+      advanceIfDocumentary();
+    }
+  }, 120);
+
+  if (voiceEnabled && 'speechSynthesis' in window) {
+    const utter = new SpeechSynthesisUtterance(sc.narration);
+    utter.rate = speechRate;
+    utter.pitch = 1.0;
+    utter.lang = 'en-US';
+    const voices = window.speechSynthesis.getVoices();
+    const pref = voices.find(v => /en-(US|GB|IN)/i.test(v.lang) && /Natural|Google|Microsoft/i.test(v.name)) || voices.find(v => /^en/i.test(v.lang));
+    if (pref) utter.voice = pref;
+    utter.onend = () => {
+      if (fill) fill.style.width = '100%';
+      if (isPlaying) advanceIfDocumentary();
+    };
+    window.speechSynthesis.speak(utter);
+  }
+}
+
+function advanceIfDocumentary() {
+  if (playbackMode === 'documentary' && currentScene < MODULE_DATA.scenes.length - 1) {
+    goToScene(currentScene + 1, true);
+  } else {
+    isPlaying = false;
+    updatePlayBtn();
+  }
+}
+
+function goToScene(idx, autoPlay = false) {
+  stopNarration();
+  currentScene = Math.max(0, Math.min(MODULE_DATA.scenes.length - 1, idx));
+  const sc = MODULE_DATA.scenes[currentScene];
+
+  document.getElementById('sceneEyebrow').textContent = `SCENE ${currentScene + 1} OF ${MODULE_DATA.scenes.length} · ${sc.tag}`;
+  document.getElementById('sceneTitle').textContent = sc.title;
+  document.getElementById('sceneDesc').textContent = sc.summary;
+  const fEl = document.getElementById('sceneFormula');
+  if (sc.formula) { fEl.style.display = 'block'; fEl.textContent = sc.formula; }
+  else { fEl.style.display = 'none'; }
+  document.getElementById('sceneCite').textContent = sc.cite || '';
+  document.getElementById('subtitleText').textContent = sc.narration;
+  document.getElementById('sceneCounter').textContent = `${currentScene + 1} / ${MODULE_DATA.scenes.length}`;
+
+  if (sc.cam) {
+    targetYaw = sc.cam[0]; targetPitch = sc.cam[1]; targetDist = sc.cam[2];
+  }
+
+  buildTimeline();
+  renderNotes();
+  renderTranscript(document.getElementById('transcriptSearch').value || '');
+  window.location.hash = `scene-${currentScene + 1}`;
+
+  isPlaying = autoPlay;
+  updatePlayBtn();
+  if (isPlaying) speakCurrentScene();
+}
+
+function updatePlayBtn() {
+  document.getElementById('playBtn').textContent = isPlaying ? '❚❚ Pause' : '▶ Play';
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  updatePlayBtn();
+  if (isPlaying) speakCurrentScene();
+  else stopNarration();
+}
+
+function nextScene() { goToScene(currentScene + 1, isPlaying); }
+function prevScene() { goToScene(currentScene - 1, isPlaying); }
+
+function setMode(mode) {
+  playbackMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  if (mode === 'presenter') openModal('notesModal');
+}
+
+function toggleVoice() {
+  voiceEnabled = !voiceEnabled;
+  const b = document.getElementById('voiceBtn');
+  b.textContent = voiceEnabled ? 'Voice: ON' : 'Voice: OFF';
+  b.classList.toggle('active', voiceEnabled);
+  if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  else if (isPlaying) speakCurrentScene();
+}
+
+function toggleSubs() {
+  subsEnabled = !subsEnabled;
+  const b = document.getElementById('subBtn');
+  b.textContent = subsEnabled ? 'CC: ON' : 'CC: OFF';
+  b.classList.toggle('active', subsEnabled);
+  document.getElementById('subtitleBox').classList.toggle('hidden', !subsEnabled);
+}
+
+function setSpeed(val) {
+  speechRate = parseFloat(val);
+  if (isPlaying) speakCurrentScene();
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+function startExperience(mode) {
+  document.getElementById('splash').classList.add('hidden');
+  setMode(mode);
+  goToScene(0, mode === 'documentary');
+}
+
+// =========================================================================
+// INTERACTIVE SIMULATION PANEL
+// =========================================================================
+function buildSimControls() {
+  document.getElementById('simTitle').textContent = MODULE_DATA.simTitle;
+  const wrap = document.getElementById('simControls');
+  wrap.innerHTML = '';
+  MODULE_DATA.simControls.forEach(ctrl => {
+    const row = document.createElement('div');
+    row.className = 'sim-row';
+    if (ctrl.type === 'range') {
+      row.innerHTML = `<div class="sim-label"><span>${ctrl.label}</span><span id="val_${ctrl.key}">${simState[ctrl.key]}</span></div>
+        <input type="range" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${simState[ctrl.key]}"
+          oninput="updateSim('${ctrl.key}', parseFloat(this.value))">`;
+    } else if (ctrl.type === 'select') {
+      const opts = ctrl.options.map(o => `<option value="${o.v}" ${simState[ctrl.key]===o.v?'selected':''}>${o.l}</option>`).join('');
+      row.innerHTML = `<div class="sim-label"><span>${ctrl.label}</span></div>
+        <select onchange="updateSim('${ctrl.key}', this.value)">${opts}</select>`;
+    }
+    wrap.appendChild(row);
+  });
+  computeSimReadout();
+}
+
+function updateSim(key, val) {
+  simState[key] = val;
+  const el = document.getElementById('val_' + key);
+  if (el) el.textContent = val;
+  computeSimReadout();
+}
+
+function resetSim() {
+  simState = JSON.parse(JSON.stringify(MODULE_DATA.simDefaults));
+  buildSimControls();
+}
+
+function computeSimReadout() {
+  const out = document.getElementById('simReadout');
+  const id = MODULE_DATA.moduleId;
+  if (id === 1) {
+    const c = simState.complexity;
+    const bias2 = +(2.6 * Math.exp(-0.55 * c)).toFixed(3);
+    const vari = +(0.035 * Math.pow(c, 1.85)).toFixed(3);
+    const total = +(bias2 + vari + 0.22).toFixed(3);
+    const regime = c < 3.5 ? 'UNDERFITTING (High Bias)' : (c > 6.5 ? 'OVERFITTING (High Variance)' : 'OPTIMAL GENERALIZATION');
+    out.textContent = `Bias²: ${bias2}  |  Variance: ${vari}\nTotal Error: ${total}\nRegime: ${regime}`;
+  } else if (id === 2) {
+    const alpha = simState.alpha;
+    const f = x => (1 - Math.exp(-x)) / (1 + Math.exp(-x));
+    const z1 = f(-0.4), z2 = f(1.7);
+    const y = f(0.3 + (-0.4)*z1 + 0.2*z2);
+    const dk = (1 - y) * 0.5 * (1 - y*y);
+    const w1n = -0.4 + alpha * dk * z1;
+    const w2n = 0.2 + alpha * dk * z2;
+    const w0n = 0.3 + alpha * dk;
+    out.textContent = `Q14(a) Live Backprop (α=${alpha}):\nz1=${z1.toFixed(4)}, z2=${z2.toFixed(4)}\ny=${y.toFixed(4)}, δ_k=${dk.toFixed(4)}\nw1'=${w1n.toFixed(4)}, w2'=${w2n.toFixed(4)}, w0'=${w0n.toFixed(4)}`;
+  } else if (id === 3) {
+    const inp = simState.inputSize, k = simState.kernel, s = simState.stride, f = simState.filters;
+    const paramsPerK = k * k * 3 + 1;
+    const totalP = paramsPerK * f;
+    const outDim = Math.floor((inp - k) / s) + 1;
+    const ex = [simState.x0, simState.x1, simState.x2, simState.x3].map(v => Math.exp(v));
+    const sm = ex.reduce((a,b)=>a+b, 0);
+    const p3 = (ex[3]/sm*100).toFixed(2);
+    out.textContent = `Q15(a) Params: (${k}×${k}×3+1)×${f} = ${totalP.toLocaleString()}\nOutput Map: ${outDim} × ${outDim} × ${f}\nQ15(b) Top Softmax P(x3): ${p3}%`;
+  } else if (id === 4) {
+    const eig = simState.eigenvalue, T = simState.steps;
+    const grad = Math.pow(eig, T);
+    const status = eig < 0.95 ? 'VANISHING GRADIENT (→ 0)' : (eig > 1.05 ? 'EXPLODING GRADIENT (→ ∞)' : 'STABLE GRADIENT FLOW');
+    out.textContent = `RNN Factor λ^T = ${eig}^${T} = ${grad > 9999 ? grad.toExponential(2) : grad.toFixed(4)}\nLSTM Cell State: Constant Additive Flow\nStatus: ${status}`;
+  } else if (id === 5) {
+    const a = simState.analogy;
+    out.textContent = a === 'royalty'
+      ? `Word2Vec Vector Arithmetic:\nvec("King") − vec("Man") + vec("Woman")\n≈ vec("Queen")  [Cosine Sim: 0.89]`
+      : `Word2Vec Vector Arithmetic:\nvec("Paris") − vec("France") + vec("India")\n≈ vec("New Delhi")  [Cosine Sim: 0.91]`;
+  }
+}
+
+// =========================================================================
+// MODALS, EXAM VAULT & TRANSCRIPT EXPORT
+// =========================================================================
+function openModal(id) {
+  closeModals();
+  document.getElementById(id).classList.add('open');
+}
+function closeModals() {
+  document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+}
+
+function renderExamVault(filter = '') {
+  const q = filter.toLowerCase();
+  const list = document.getElementById('examList');
+  const items = MODULE_DATA.examQA.filter(it =>
+    it.q.toLowerCase().includes(q) || it.a.toLowerCase().includes(q) || it.code.toLowerCase().includes(q)
+  );
+  list.innerHTML = items.map(it => `
+    <div class="qa-item">
+      <div class="qa-meta">${it.code} · ${it.marks}</div>
+      <div class="qa-q">${it.q}</div>
+      <div class="qa-a">${it.a}</div>
+    </div>
+  `).join('') || '<p style="color:var(--muted)">No matching questions.</p>';
+}
+
+function renderTranscript(filter = '') {
+  const q = filter.toLowerCase();
+  const list = document.getElementById('transcriptList');
+  list.innerHTML = MODULE_DATA.scenes.map((sc, i) => {
+    if (q && !sc.title.toLowerCase().includes(q) && !sc.narration.toLowerCase().includes(q)) return '';
+    return `<div class="transcript-row ${i===currentScene?'current':''}" onclick="closeModals();goToScene(${i}, true)">
+      <div class="qa-meta">Scene ${i+1} · ${sc.title}</div>
+      <div class="qa-a">${sc.narration}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderNotes() {
+  const sc = MODULE_DATA.scenes[currentScene];
+  document.getElementById('notesBody').innerHTML = `
+    <div class="qa-item">
+      <div class="qa-meta">Current Scene Speaker Notes (${sc.title})</div>
+      <div class="qa-a">${sc.notes || sc.narration}</div>
+    </div>
+    <div class="qa-item">
+      <div class="qa-meta">Keyboard Controls</div>
+      <div class="qa-a">Space: Play/Pause | Left/Right: Prev/Next Scene | V: Toggle Voice | C: Toggle Subtitles | T: Transcript | N: Notes | F: Fullscreen | B: Black Screen | Esc: Close Overlays</div>
+    </div>
+  `;
+}
+
+function exportTranscript(fmt) {
+  let content = '';
+  let tSec = 0;
+  const pad = n => String(Math.floor(n)).padStart(2, '0');
+  const fmtSrt = s => `${pad(s/3600)}:${pad((s%3600)/60)}:${pad(s%60)},000`;
+  const fmtVtt = s => `${pad(s/3600)}:${pad((s%3600)/60)}:${pad(s%60)}.000`;
+  if (fmt === 'vtt') content += 'WEBVTT\n\n';
+  MODULE_DATA.scenes.forEach((sc, i) => {
+    const dur = Math.max(6, Math.round(sc.narration.split(/\s+/).length / 2.3));
+    if (fmt === 'txt') {
+      content += `[Scene ${i+1}: ${sc.title}]\n${sc.narration}\n\n`;
+    } else if (fmt === 'srt') {
+      content += `${i+1}\n${fmtSrt(tSec)} --> ${fmtSrt(tSec + dur)}\n${sc.narration}\n\n`;
+    } else {
+      content += `${fmtVtt(tSec)} --> ${fmtVtt(tSec + dur)}\n${sc.narration}\n\n`;
+    }
+    tSec += dur;
+  });
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `CST384_Module${MODULE_DATA.moduleId}_Transcript.${fmt}`;
+  a.click();
+}
+
+// Keyboard Shortcuts
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.code === 'ArrowRight') nextScene();
+  else if (e.code === 'ArrowLeft') prevScene();
+  else if (e.key === 'v' || e.key === 'V') toggleVoice();
+  else if (e.key === 'c' || e.key === 'C') toggleSubs();
+  else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  else if (e.key === 't' || e.key === 'T') openModal('transcriptModal');
+  else if (e.key === 'n' || e.key === 'N') openModal('notesModal');
+  else if (e.key === 'b' || e.key === 'B') document.getElementById('blackout').classList.toggle('active');
+  else if (e.code === 'Escape') { closeModals(); document.getElementById('blackout').classList.remove('active'); }
+});
+
+// Initialize
+buildSimControls();
+renderExamVault();
+goToScene(0, false);
+</script>
+</body>
+</html>

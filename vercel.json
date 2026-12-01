@@ -1,0 +1,29 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/documentary",
+      "destination": "/concepts_in_deep_learning_cst_384.html"
+    },
+    {
+      "source": "/mod1",
+      "destination": "/CST384_Module1_Introduction.html"
+    },
+    {
+      "source": "/mod2",
+      "destination": "/CST384_Module2_NeuralNetworks_Optimization.html"
+    },
+    {
+      "source": "/mod3",
+      "destination": "/CST384_Module3_CNN.html"
+    },
+    {
+      "source": "/mod4",
+      "destination": "/CST384_Module4_RNN_LSTM.html"
+    },
+    {
+      "source": "/mod5",
+      "destination": "/CST384_Module5_Applications_Research.html"
+    }
+  ]
+}

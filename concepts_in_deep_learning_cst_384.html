@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CONCEPTS IN DEEP LEARNING — CST 384 | Cinematic 3D Documentary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg: #07090e;
+    --bg-panel: rgba(11, 15, 25, 0.86);
+    --bg-panel-solid: #0c101a;
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.22);
+    --text: #f1f5f9;
+    --text-dim: #94a3b8;
+    --terracotta: #e0522b;
+    --cyan: #38bdf8;
+    --amber: #f59e0b;
+    --emerald: #10b981;
+    --font-display: 'Bebas Neue', 'Syne', sans-serif;
+    --font-heading: 'Syne', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-serif: 'Newsreader', Georgia, serif;
+    --radius: 10px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-heading);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* ── 3D VIEWPORT ── */
+  #stage-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: radial-gradient(circle at 50% 45%, #111827 0%, #07090e 72%);
+  }
+
+  #gl-canvas, #fallback-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  #fallback-canvas { display: none; }
+
+  /* Subtle cinematic vignette & film grain */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 52%, rgba(4, 6, 11, 0.72) 100%);
+  }
+
+  /* ── INTRO / LAUNCH OVERLAY ── */
+  #launch-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    background: radial-gradient(circle at 50% 38%, rgba(224, 82, 43, 0.14), rgba(7, 9, 14, 0.96) 65%);
+    backdrop-filter: blur(12px);
+    transition: opacity 0.7s ease, visibility 0.7s ease;
+    text-align: center;
+  }
+
+  #launch-screen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .launch-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 1rem;
+  }
+
+  .launch-title {
+    font-family: var(--font-display);
+    font-size: clamp(3.2rem, 8vw, 6.8rem);
+    line-height: 0.92;
+    letter-spacing: 0.04em;
+    color: #fff;
+    max-width: 900px;
+  }
+
+  .launch-title span { color: var(--terracotta); }
+
+  .launch-sub {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: clamp(1rem, 2vw, 1.3rem);
+    color: var(--text-dim);
+    max-width: 680px;
+    margin: 1.2rem auto 2rem;
+    line-height: 1.55;
+  }
+
+  .launch-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: center;
+    margin-bottom: 1.8rem;
+  }
+
+  .btn-primary {
+    background: var(--terracotta);
+    color: #fff;
+    border: none;
+    padding: 0.95rem 2rem;
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 10px 30px rgba(224, 82, 43, 0.35);
+    transition: transform 0.2s, background 0.2s;
+  }
+
+  .btn-primary:hover { transform: translateY(-2px); background: #ea5e38; }
+
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    padding: 0.95rem 1.8rem;
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .btn-secondary:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--cyan); }
+
+  .launch-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+
+  .badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: var(--cyan);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── TOP CINEMATIC BAR ── */
+  #hud-top {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.5rem;
+    background: linear-gradient(to bottom, rgba(7, 9, 14, 0.88), transparent);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+
+  .hud-hidden #hud-top { opacity: 0; transform: translateY(-16px); pointer-events: none; }
+  .hud-hidden #hud-bottom { opacity: 0; transform: translateY(16px); pointer-events: none; }
+
+  .brand-block { display: flex; align-items: center; gap: 0.9rem; }
+
+  .brand-code {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--terracotta);
+    border: 1px solid rgba(224, 82, 43, 0.45);
+    padding: 0.25rem 0.55rem;
+    border-radius: 6px;
+    letter-spacing: 0.12em;
+  }
+
+  .brand-title {
+    font-family: var(--font-heading);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .brand-sub {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--text-dim);
+  }
+
+  .top-right-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2px;
+  }
+
+  .mode-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 0.38rem 0.7rem;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .mode-btn.active {
+    background: var(--terracotta);
+    color: #fff;
+  }
+
+  .icon-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.42rem 0.72rem;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: all 0.2s;
+  }
+
+  .icon-btn:hover, .icon-btn.active {
+    border-color: var(--cyan);
+    background: rgba(56, 189, 248, 0.14);
+    color: #fff;
+  }
+
+  /* ── SCENE STORYTELLING OVERLAY (LEFT) ── */
+  #scene-card {
+    position: fixed;
+    top: 4.8rem;
+    left: 1.5rem;
+    z-index: 15;
+    width: min(400px, calc(100vw - 3rem));
+    max-height: calc(100vh - 13.5rem);
+    overflow-y: auto;
+    background: var(--bg-panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--terracotta);
+    border-radius: var(--radius);
+    padding: 1.15rem 1.25rem;
+    transition: opacity 0.35s ease;
+  }
+
+  #scene-card::-webkit-scrollbar { width: 5px; }
+  #scene-card::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+
+  .scene-meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.45rem;
+  }
+
+  .scene-tag {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--amber);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .beat-dots { display: flex; gap: 6px; }
+  .beat-dot {
+    width: 18px; height: 4px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.2);
+    cursor: pointer;
+    transition: background 0.25s;
+  }
+  .beat-dot.active { background: var(--cyan); }
+
+  .scene-title {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 0.98;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.55rem;
+  }
+
+  .scene-desc {
+    font-family: var(--font-serif);
+    font-size: 0.94rem;
+    color: #cbd5e1;
+    line-height: 1.52;
+    margin-bottom: 0.8rem;
+  }
+
+  .formula-chip {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    background: rgba(7, 9, 14, 0.78);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-left: 3px solid var(--amber);
+    color: #fde68a;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+    margin-bottom: 0.75rem;
+    white-space: pre-wrap;
+    line-height: 1.55;
+  }
+
+  .citation-note {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    padding-top: 0.55rem;
+    margin-top: 0.55rem;
+  }
+
+  /* ── INTERACTIVE SIMULATION PANEL (RIGHT) ── */
+  #sim-panel {
+    position: fixed;
+    top: 4.8rem;
+    right: 1.5rem;
+    z-index: 15;
+    width: min(360px, calc(100vw - 3rem));
+    max-height: calc(100vh - 13.5rem);
+    overflow-y: auto;
+    background: var(--bg-panel);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--cyan);
+    border-radius: var(--radius);
+    padding: 1.05rem 1.15rem;
+  }
+
+  #sim-panel.empty { display: none; }
+
+  .sim-title {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 0.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .sim-group { margin-bottom: 0.8rem; }
+
+  .sim-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: #cbd5e1;
+    margin-bottom: 0.35rem;
+  }
+
+  .sim-slider {
+    width: 100%;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+
+  .sim-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .sim-btn {
+    flex: 1 1 auto;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--border-strong);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.48rem 0.65rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .sim-btn:hover, .sim-btn.active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--cyan);
+  }
+
+  .sim-btn.accent {
+    background: rgba(224, 82, 43, 0.22);
+    border-color: var(--terracotta);
+  }
+
+  .sim-readout {
+    background: rgba(7, 9, 14, 0.8);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.65rem 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+
+  .sim-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .sim-input-wrap label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-dim);
+    margin-bottom: 0.2rem;
+  }
+
+  .sim-input {
+    width: 100%;
+    background: rgba(7, 9, 14, 0.85);
+    border: 1px solid var(--border-strong);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 5px;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 8px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    transition: width 0.35s ease;
+  }
+
+  /* ── SUBTITLE BAR ── */
+  #subtitle-bar {
+    position: fixed;
+    bottom: 7.2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    max-width: min(820px, calc(100vw - 2.5rem));
+    background: rgba(5, 7, 12, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    padding: 0.65rem 1.15rem;
+    text-align: center;
+    font-family: var(--font-serif);
+    font-size: 1.02rem;
+    line-height: 1.45;
+    color: #f8fafc;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+    transition: opacity 0.25s ease;
+  }
+
+  #subtitle-bar.hidden { opacity: 0; pointer-events: none; }
+
+  /* ── BOTTOM PLAYBACK HUD ── */
+  #hud-bottom {
+    position: fixed;
+    bottom: 28px; left: 0; right: 0;
+    z-index: 20;
+    padding: 0.75rem 1.5rem 1rem;
+    background: linear-gradient(to top, rgba(7, 9, 14, 0.94), transparent);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+  }
+
+  .timeline-bar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 0.65rem;
+  }
+
+  .tl-seg {
+    flex: 1;
+    height: 5px;
+    background: rgba(255,255,255,0.16);
+    border-radius: 99px;
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .tl-seg-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--terracotta);
+    transition: width 0.25s linear;
+  }
+
+  .tl-seg.done .tl-seg-fill { width: 100%; background: var(--cyan); }
+  .tl-seg.active .tl-seg-fill { background: var(--terracotta); }
+
+  .controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .vol-slider {
+    width: 68px;
+    accent-color: var(--amber);
+    cursor: pointer;
+  }
+
+  .speed-select {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--border);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    padding: 0.36rem 0.45rem;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .speed-select option { background: #0c101a; color: #fff; }
+
+  /* ── DRAWERS & MODALS ── */
+  .overlay-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(4, 6, 11, 0.82);
+    backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+
+  .overlay-modal.open { display: flex; }
+
+  .modal-box {
+    width: min(1040px, 100%);
+    max-height: 88vh;
+    background: var(--bg-panel-solid);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.7);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    letter-spacing: 0.04em;
+  }
+
+  .modal-body {
+    padding: 1.25rem 1.4rem;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .search-input {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border-strong);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.9rem;
+  }
+
+  .overview-card {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .overview-card:hover, .overview-card.current {
+    border-color: var(--terracotta);
+    background: rgba(224, 82, 43, 0.1);
+    transform: translateY(-2px);
+  }
+
+  .transcript-item {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 0.65rem;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .transcript-item:hover { background: rgba(56, 189, 248, 0.1); border-color: var(--cyan); }
+
+  /* ── EXAM VAULT ── */
+  .vault-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .vault-card {
+    background: rgba(255,255,255,0.035);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .vault-q {
+    font-family: var(--font-heading);
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 0.5rem;
+  }
+
+  .vault-a {
+    font-family: var(--font-serif);
+    font-size: 0.94rem;
+    color: #cbd5e1;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  .vault-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--amber);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    margin-right: 0.5rem;
+  }
+
+  /* ── PRESENTER NOTES PANEL ── */
+  #presenter-notes {
+    position: fixed;
+    bottom: 5.4rem;
+    right: 1.5rem;
+    z-index: 30;
+    width: min(360px, calc(100vw - 3rem));
+    background: rgba(12, 16, 26, 0.95);
+    border: 1px solid var(--amber);
+    border-radius: 10px;
+    padding: 0.9rem 1.1rem;
+    display: none;
+  }
+
+  #presenter-notes.open { display: block; }
+
+  /* ── BLACK SCREEN ── */
+  #blackout {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: #000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.28);
+    cursor: pointer;
+  }
+  #blackout.open { display: flex; }
+
+  /* Persistent Always-Visible Author Footer */
+  .author-footer {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 28px;
+    background: rgba(4, 7, 14, 0.96);
+    border-top: 1px solid rgba(255,255,255,0.10);
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 24px; z-index: 120;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.1em;
+    color: #cbd5e1;
+  }
+  .author-footer .author-name {
+    color: var(--amber); font-weight: 700; letter-spacing: 0.12em;
+  }
+
+  @media (max-width: 900px) {
+    #scene-card { top: 4.4rem; left: 0.75rem; width: calc(100vw - 1.5rem); max-height: 32vh; }
+    #sim-panel { top: auto; bottom: 7rem; right: 0.75rem; width: calc(100vw - 1.5rem); max-height: 30vh; }
+    #subtitle-bar { bottom: 7.8rem; font-size: 0.88rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 3D RENDER STAGE -->
+<div id="stage-wrap">
+  <canvas id="gl-canvas"></canvas>
+  <canvas id="fallback-canvas"></canvas>
+</div>
+<div class="vignette"></div>
+
+<!-- LAUNCH SCREEN -->
+<div id="launch-screen">
+  <div class="launch-eyebrow">APJ Abdul Kalam Technological University &middot; S6 B.Tech Minor</div>
+  <h1 class="launch-title">CONCEPTS IN <span>DEEP LEARNING</span><br>CST 384</h1>
+  <p class="launch-sub">
+    A real-time GPU-rendered scientific documentary, interactive mathematical simulation laboratory, and complete solved examination archive across all five syllabus modules.
+  </p>
+  <div class="launch-actions">
+    <button class="btn-primary" id="btn-start-doc">▶ Start Documentary</button>
+    <button class="btn-secondary" id="btn-start-explore">✦ Interactive Explore</button>
+    <button class="btn-secondary" id="btn-start-vault">📘 Solved Exam Vault</button>
+  </div>
+  <div class="launch-meta">
+    <span class="badge-pill">🎙 Local Browser Speech Synthesis</span>
+    <span class="badge-pill">⚡ WebGL 3D + Custom GLSL Shaders</span>
+    <span class="badge-pill">🔊 Procedural Web Audio + Ducking</span>
+  </div>
+</div>
+
+<!-- TOP HUD -->
+<header id="hud-top">
+  <div class="brand-block">
+    <div class="brand-code">CST 384</div>
+    <div>
+      <div class="brand-title">CONCEPTS IN DEEP LEARNING</div>
+      <div class="brand-sub">KTU S6 Minor &middot; <span id="speech-badge" style="color:var(--cyan);">Local Browser Speech Synthesis</span></div>
+    </div>
+  </div>
+  <div class="top-right-tools">
+    <div class="mode-switch">
+      <button class="mode-btn active" data-mode="documentary">Documentary</button>
+      <button class="mode-btn" data-mode="explore">Explore</button>
+      <button class="mode-btn" data-mode="presenter">Presenter</button>
+    </div>
+    <button class="icon-btn" id="btn-vault" title="Solved Exam Vault (E)">📘 Exam Vault</button>
+    <button class="icon-btn" id="btn-overview" title="Scene Overview (O)">⊞ Scenes</button>
+    <button class="icon-btn" id="btn-transcript" title="Transcript &amp; Subtitles (T)">📄 Transcript</button>
+    <button class="icon-btn" id="btn-help" title="Keyboard Shortcuts (H)">?</button>
+  </div>
+</header>
+
+<!-- LEFT SCENE STORYTELLING CARD -->
+<aside id="scene-card">
+  <div class="scene-meta-row">
+    <span class="scene-tag" id="sc-tag">SCENE 01 &middot; MODULE 1</span>
+    <div class="beat-dots" id="beat-dots"></div>
+  </div>
+  <h2 class="scene-title" id="sc-title">Foundations &amp; The Learning Paradigm</h2>
+  <p class="scene-desc" id="sc-desc"></p>
+  <div class="formula-chip" id="sc-formula"></div>
+  <div class="citation-note" id="sc-cite"></div>
+</aside>
+
+<!-- RIGHT INTERACTIVE SIMULATION PANEL -->
+<aside id="sim-panel" class="empty"></aside>
+
+<!-- PRESENTER NOTES -->
+<aside id="presenter-notes">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
+    <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--amber);letter-spacing:0.12em;">PRESENTER NOTES</span>
+    <span id="presenter-timer" style="font-family:var(--font-mono);font-size:0.74rem;color:var(--emerald);">00:00</span>
+  </div>
+  <p id="presenter-text" style="font-family:var(--font-serif);font-size:0.9rem;color:#e2e8f0;line-height:1.5;"></p>
+</aside>
+
+<!-- SUBTITLE BAR -->
+<div id="subtitle-bar"></div>
+
+<!-- BOTTOM PLAYBACK HUD -->
+<footer id="hud-bottom">
+  <div class="timeline-bar" id="timeline-bar"></div>
+  <div class="controls-row">
+    <div class="ctrl-group">
+      <button class="icon-btn" id="btn-prev" title="Previous Scene (Left)">⏮</button>
+      <button class="icon-btn active" id="btn-play" title="Play / Pause (Space)">⏸ Pause</button>
+      <button class="icon-btn" id="btn-next" title="Next Scene (Right)">⏭</button>
+      <button class="icon-btn" id="btn-restart" title="Restart Scene (R)">↺</button>
+      <span id="scene-counter" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);margin-left:0.35rem;">1 / 7</span>
+    </div>
+    <div class="ctrl-group">
+      <button class="icon-btn active" id="btn-voice" title="Toggle Voice Narration (V)">🎙 Voice</button>
+      <button class="icon-btn active" id="btn-sub" title="Toggle Subtitles (C)">CC</button>
+      <button class="icon-btn active" id="btn-mute" title="Toggle Master Audio (M)">🔊</button>
+      <label style="font-family:var(--font-mono);font-size:0.64rem;color:var(--text-dim);">AMB
+        <input type="range" class="vol-slider" id="vol-amb" min="0" max="1" step="0.05" value="0.35">
+      </label>
+      <select class="speed-select" id="speed-select" title="Narration Speed">
+        <option value="0.5">0.5×</option>
+        <option value="0.75">0.75×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2.0×</option>
+      </select>
+      <button class="icon-btn" id="btn-fs" title="Fullscreen (F)">⛶</button>
+    </div>
+  </div>
+</footer>
+
+<!-- SCENE OVERVIEW MODAL -->
+<div class="overlay-modal" id="modal-overview">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">SCENE OVERVIEW &middot; 7 ENVIRONMENTS / 14 BEATS</div>
+      <button class="icon-btn" onclick="closeModals()">✕ Close (Esc)</button>
+    </div>
+    <div class="modal-body">
+      <div class="overview-grid" id="overview-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSCRIPT MODAL -->
+<div class="overlay-modal" id="modal-transcript">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">SYNCHRONIZED TRANSCRIPT &amp; SUBTITLES</div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+        <button class="icon-btn" id="dl-txt">⬇ TXT</button>
+        <button class="icon-btn" id="dl-srt">⬇ SRT</button>
+        <button class="icon-btn" id="dl-vtt">⬇ VTT</button>
+        <button class="icon-btn" onclick="closeModals()">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <input type="text" class="search-input" id="transcript-search" placeholder="Search narration text (e.g., PageRank, Backpropagation, AlexNet, LSTM, Word2Vec)...">
+      <div id="transcript-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SOLVED EXAM VAULT MODAL -->
+<div class="overlay-modal" id="modal-vault">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div class="modal-title">CST 384 SOLVED MODEL QUESTION PAPER &amp; SYLLABUS ARCHIVE</div>
+      <button class="icon-btn" onclick="closeModals()">✕ Close (Esc)</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" class="search-input" id="vault-search" placeholder="Search solved questions (e.g., Q14, XOR, Softmax, Vanishing Gradient, Boltzmann)...">
+      <div class="vault-tabs" id="vault-tabs">
+        <button class="sim-btn active" data-filter="all">All (20 Questions + CO-PO)</button>
+        <button class="sim-btn" data-filter="partA">Part A (Q1–Q10 · 3 Marks)</button>
+        <button class="sim-btn" data-filter="partB">Part B (Q11–Q20 · 14 Marks)</button>
+        <button class="sim-btn" data-filter="copo">CO–PO &amp; References</button>
+      </div>
+      <div id="vault-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- KEYBOARD SHORTCUTS MODAL -->
+<div class="overlay-modal" id="modal-help">
+  <div class="modal-box" style="max-width:620px;">
+    <div class="modal-header">
+      <div class="modal-title">KEYBOARD &amp; CAMERA CONTROLS</div>
+      <button class="icon-btn" onclick="closeModals()">✕ Close</button>
+    </div>
+    <div class="modal-body" style="font-family:var(--font-mono);font-size:0.78rem;line-height:1.85;color:#cbd5e1;">
+      <div><strong style="color:var(--cyan);">Space</strong> — Play / Pause Documentary</div>
+      <div><strong style="color:var(--cyan);">← / →</strong> — Previous / Next Scene</div>
+      <div><strong style="color:var(--cyan);">R</strong> — Restart Current Scene</div>
+      <div><strong style="color:var(--cyan);">V</strong> — Toggle Voice Narration &middot; <strong style="color:var(--cyan);">C</strong> — Toggle Subtitles</div>
+      <div><strong style="color:var(--cyan);">M</strong> — Mute Master Audio &middot; <strong style="color:var(--cyan);">F</strong> — Fullscreen</div>
+      <div><strong style="color:var(--cyan);">O</strong> — Scene Overview &middot; <strong style="color:var(--cyan);">T</strong> — Transcript &amp; Export</div>
+      <div><strong style="color:var(--cyan);">E</strong> — Solved Exam Vault &middot; <strong style="color:var(--cyan);">N</strong> — Presenter Notes</div>
+      <div><strong style="color:var(--cyan);">B</strong> — Black Screen &middot; <strong style="color:var(--cyan);">Esc</strong> — Close Overlays</div>
+      <div style="margin-top:0.8rem;border-top:1px solid var(--border);padding-top:0.7rem;color:var(--amber);">
+        Mouse / Touch Drag on 3D canvas orbits camera; Scroll wheel zooms. Deep links supported via <code>#scene-1</code> to <code>#scene-7</code>.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BLACK SCREEN -->
+<div id="blackout" onclick="toggleBlackout()">BLACK SCREEN — PRESS B OR CLICK TO RETURN</div>
+
+<script>
+/* ============================================================================
+   1. PRESENTATION DATA — 7 SCENES, 14 BEATS, NARRATION, FORMULAS, EXAM VAULT
+   ============================================================================ */
+const SCENES = [
+  {
+    id: 'scene-1',
+    num: 1,
+    module: 'MODULE 1 · INTRODUCTION',
+    title: 'Foundations & The Learning Paradigm',
+    formula: 'Mitchell (1997): Learns from Experience (E) w.r.t. Task (T) & Performance (P)\nSupervised: (x, y) pairs  |  Unsupervised: x only  |  RL: State → Action → Reward',
+    cite: 'CST 384 Syllabus Mod 1 · Goodfellow et al. (Sec 5.1) · Zhang et al. (Sec 1.1–1.3) · Q1, Q2, Q11(a)',
+    notes: 'Introduce the 4 pillars orbiting in 3D: Data, Models, Objective Functions, and Optimization. Contrast Classification (discrete labels, cross-entropy) vs Regression (continuous values, MSE), and Supervised vs Reinforcement Learning.',
+    beats: [
+      {
+        desc: 'Deep learning rests on four tightly coupled pillars: Data, Models, Objective Functions, and Optimization Algorithms. Unlike traditional rule-based code, a learning algorithm improves its performance P on task T through experience E.',
+        narration: 'Welcome to Concepts in Deep Learning, CST 384. Every deep learning system is built on four orbiting pillars: Data, Models, Objective Functions, and Optimization Algorithms. As Tom Mitchell defined it, a computer program learns from experience E with respect to a task T and performance measure P, if its performance improves with experience. For example, classifying handwritten digits on sixty thousand MNIST images, or detecting pneumonia from five thousand radiologist-annotated chest X-rays measured by F1-score and AUC-ROC.'
+      },
+      {
+        desc: 'Supervised Learning maps labeled pairs (Classification for discrete classes, Regression for continuous values). Unsupervised Learning discovers hidden structure. Reinforcement Learning maximizes cumulative reward through environment interaction.',
+        narration: 'Learning paradigms divide by their training signal. Supervised learning trains on labeled input-output pairs—splitting into classification for discrete labels like spam detection, and regression for continuous quantities like house prices. Reinforcement learning receives no explicit labels; instead, an agent like AlphaGo interacts with an environment to maximize delayed cumulative reward.'
+      }
+    ]
+  },
+  {
+    id: 'scene-2',
+    num: 2,
+    module: 'MODULE 1 · GENERALIZATION',
+    title: 'The Generalization Terrain',
+    formula: 'Total Expected Error = Bias² + Variance + Irreducible Noise\nPageRank: PR(A) = (1 − d) + d · Σ [ PR(Tᵢ) / C(Tᵢ) ]  (d ≈ 0.85)',
+    cite: 'Goodfellow et al. (Sec 5.2–5.4) · Zhang et al. (Sec 1.3.1) · Q3, Q11(b), Q12(a), Q12(b)',
+    notes: 'Use the Model Complexity Slider (1–10) to morph the GLSL loss surface. Show Underfitting (low complexity, high bias), Optimal sweet spot, and Overfitting (high complexity, high variance). Mention Hyperparameters: learning rate, epochs, batch size, λ, dropout.',
+    beats: [
+      {
+        desc: 'Explore the 3D loss landscape: Underfitting (High Bias) fails to capture underlying patterns, while Overfitting (High Variance) memorizes training noise and fails on unseen test data. Drag the complexity slider to find the generalization sweet spot.',
+        narration: 'A model that memorizes training data fails in the real world. This custom shader terrain visualizes the bias-variance trade-off: Total Error equals Bias squared plus Variance plus irreducible noise. At low complexity, the model underfits with high bias. At excessive complexity, training error drops to near zero while validation error spikes—classic overfitting with high variance. Regularization, dropout, and validation sets guide us to the optimal basin.'
+      },
+      {
+        desc: 'Modern ML powers Web Search (semantic BERT queries), PageRank (directed link-graph authority), and Recommender Systems (collaborative & content-based filtering), tuned via hyperparameters like learning rate η, batch size, and regularization λ.',
+        narration: 'Beyond theory, these principles power everyday web-scale systems. Semantic web search interprets intent, PageRank scores web authority through incoming link ratios damped by zero point eight five, and recommender systems blend collaborative and content-based filtering. Every model is fine-tuned using hyperparameters—learning rate, batch size, epochs, and regularization strength—chosen before training begins.'
+      }
+    ]
+  },
+  {
+    id: 'scene-3',
+    num: 3,
+    module: 'MODULE 2 · OPTIMIZATION & MLPs',
+    title: 'Perceptrons, XOR & Backpropagation',
+    formula: 'Delta Rule: Δwᵢ = η(t − y)xᵢ  |  SGD + Momentum: vₜ = βvₜ₋₁ + η∇L\nBipolar Sigmoid: f(x) = (1 − e⁻ˣ)/(1 + e⁻ˣ),  f′(x) = ½(1 − f(x)²)',
+    cite: 'Aggarwal (Sec 1.1–1.3) · Goodfellow et al. (Sec 6.1–6.5) · Q4, Q13(a–b), Q14(a–b)',
+    notes: 'Toggle XOR 3D Space Warp to show why a single linear plane fails on XOR and how a 2-2-1 MLP bends space. Step through the Q14(a) Backpropagation Solver to verify all exact updated weights.',
+    beats: [
+      {
+        desc: 'A single perceptron computes one linear hyperplane and cannot solve XOR. Adding a hidden layer with non-linear activations warps the feature space so XOR classes become linearly separable, enabling hierarchical feature learning.',
+        narration: 'A single perceptron draws only one straight line, making it mathematically impossible to separate the non-linear XOR function. By introducing a hidden layer with non-linear activation functions, a Multi-Layer Perceptron warps the input space into a higher-dimensional geometry where XOR becomes cleanly separable. Stacked layers progressively encode edges, textures, parts, and complete semantic objects.'
+      },
+      {
+        desc: 'Backpropagation applies the chain rule to propagate output error δ backward through layers. Stochastic Gradient Descent (SGD) and Momentum accelerate convergence and help escape shallow local minima.',
+        narration: 'Training these weights relies on gradient descent and backpropagation. For Q14a, given input minus one and one, target plus one, learning rate zero point three, and bipolar sigmoid activation, forward propagation yields output zero point two five two nine. The output error signal delta k is zero point three four nine six, updating output weights and propagating backward to adjust every hidden weight. Adding momentum accumulates velocity, damping oscillations across narrow loss ravines.'
+      }
+    ]
+  },
+  {
+    id: 'scene-4',
+    num: 4,
+    module: 'MODULE 3 · CONVOLUTIONAL NETS',
+    title: 'Convolutional Neural Networks',
+    formula: 'Output Size = ⌊(W − K + 2P)/S⌋ + 1  |  Params = (K·K·C_in + 1) × N_filters\nQ15(a): (5×5×3 + 1)×64 = 4,864 params, Output = 54×54×64  |  Softmax: σ(xᵢ) = eˣⁱ / Σeˣʲ',
+    cite: 'Goodfellow et al. (Ch. 9) · Aggarwal (Sec 4.5–4.9, 8.2, 8.4) · Q5, Q6, Q7, Q15(a–c), Q16(a–b)',
+    notes: 'Demonstrate the sweeping 3D 5x5 kernel over the 112x112x3 volume. Show the live Q15(a) parameter calculator and Q15(b) Softmax 3D probability bars. Highlight AlexNet (60M params, 1.2M ImageNet), Early Stopping, Dropout, and Weight Decay.',
+    beats: [
+      {
+        desc: 'CNNs exploit local connectivity, parameter sharing, and pooling to achieve translation invariance with far fewer weights than dense networks. Watch the 5×5 kernel sweep across the 112×112×3 RGB tensor.',
+        narration: 'Convolutional Neural Networks transform computer vision through local connectivity and weight sharing. Instead of connecting every pixel to every neuron, a small learnable kernel sweeps across the input tensor, producing activation feature maps followed by ReLU and Max Pooling for spatial downsampling and translation invariance. In Q15a, sixty-four five-by-five kernels on a one hundred twelve by one hundred twelve RGB image require just four thousand eight hundred sixty-four parameters.'
+      },
+      {
+        desc: 'AlexNet (~60M parameters) succeeded thanks to ImageNet’s 1.2M images, ReLU, and Dropout. Softmax converts raw logits X = [-1, 0, 3, 5] into probabilities [0.22%, 0.59%, 11.82%, 87.37%]. Early Stopping, Dropout, and L2 Weight Decay curb overfitting.',
+        narration: 'AlexNet’s breakthrough in 2012 combined sixty million parameters with ImageNet’s one point two million labeled images, preventing massive overfitting. At the output layer, Softmax turns raw logits—such as minus one, zero, three, and five—into a clean probability distribution peaking at eighty-seven point three seven percent. Practical CNN training relies on early stopping, dropout, and L2 weight decay to generalize reliably.'
+      }
+    ]
+  },
+  {
+    id: 'scene-5',
+    num: 5,
+    module: 'MODULE 4 · RECURRENT NETWORKS',
+    title: 'Recurrent Networks & LSTM Highway',
+    formula: 'RNN: hₜ = tanh(W_hh·hₜ₋₁ + W_xh·xₜ + b)  |  BPTT: ∂hₜ/∂h₁ = Π diag(f′)·W_hhᵀ\nLSTM: Cₜ = fₜ ⊙ Cₜ₋₁ + iₜ ⊙ gₜ   |   hₜ = oₜ ⊙ tanh(Cₜ)',
+    cite: 'Goodfellow et al. (Ch. 10) · Aggarwal (Sec 7.5–7.6) · Q8, Q17(a–b), Q18(a–b)',
+    notes: 'Slide ||W|| below 1.0 to show Vanishing Gradient, above 1.0 for Exploding Gradient, and toggle LSTM Highway to show additive cell state C_t preserving gradients over long sequences.',
+    beats: [
+      {
+        desc: 'Unfolding a recurrent network across time steps transforms a cyclic loop into an acyclic computational graph sharing weights (W, U, b) across time, enabling Backpropagation Through Time (BPTT).',
+        narration: 'Sequential data—language, speech, and time series—requires memory. Unfolding a Recurrent Neural Network expands its cyclic hidden state across time steps into a deep computational graph that shares the exact same weight matrices at every step. This enables Backpropagation Through Time, where gradients flow backward from future outputs to earlier hidden states.'
+      },
+      {
+        desc: 'Repeated multiplication by W causes Vanishing Gradients (||W|| < 1) or Exploding Gradients (||W|| > 1). LSTM introduces an additive Cell State highway Cₜ controlled by Forget, Input, and Output gates—solving long-range dependencies.',
+        narration: 'However, multiplying the same weight matrix across many time steps creates instability. When the spectral norm is below one, gradients vanish to zero and early steps never learn. Above one, gradients explode to infinity, requiring gradient clipping. Long Short-Term Memory solves this with a dedicated cell state highway updated additively through Forget, Input, and Output gates, preserving information across hundreds of time steps.'
+      }
+    ]
+  },
+  {
+    id: 'scene-6',
+    num: 6,
+    module: 'MODULE 5 · NLP & GENERATIVE',
+    title: 'Embeddings, Autoencoders & Generative AI',
+    formula: 'Word2Vec: vec("king") − vec("man") + vec("woman") ≈ vec("queen")\nGloVe: wᵢᵀwⱼ + bᵢ + bⱼ ≈ log(Xᵢⱼ)  |  Autoencoder Loss: ||x − x̂||²',
+    cite: 'Goodfellow et al. (Ch. 12, 20) · Aggarwal (Sec 2.6, 4.10, 6.3) · Q9, Q10, Q19(a–b), Q20(a–b)',
+    notes: 'Switch between Word2Vec/GloVe 3D Semantic Space and Autoencoder Hourglass Bottleneck. Mention Speech Recognition (Spectrogram → CNN → LSTM/Transformer → CTC), Representation Learning (Transfer Learning), and Boltzmann Machine vs DBN.',
+    beats: [
+      {
+        desc: 'Word2Vec (CBOW & Skip-Gram) and GloVe (global co-occurrence factorization) map words into dense geometric spaces where semantic analogies become vector arithmetic. Speech recognition fuses spectrograms, CNNs, LSTMs, and CTC loss.',
+        narration: 'In Natural Language Processing, Word2Vec and GloVe transform discrete words into dense geometric vectors. Meaning becomes spatial: subtracting man from king and adding woman lands directly near queen. While Word2Vec predicts local context windows via CBOW or Skip-Gram, GloVe factorizes global co-occurrence statistics. Combined with spectrograms, CNNs, and CTC loss, these deep architectures also power modern speech recognition.'
+      },
+      {
+        desc: 'Autoencoders compress inputs into a bottleneck latent code z and reconstruct x̂ without labels—ideal for denoising and anomaly detection. Deep Belief Networks stack Restricted Boltzmann Machines for greedy layer-wise pre-training.',
+        narration: 'Unsupervised representation learning eliminates manual feature engineering. An Autoencoder compresses high-dimensional data through an hourglass bottleneck into latent code z and reconstructs it, flagging manufacturing defects whenever reconstruction error spikes. Historically, stacking Restricted Boltzmann Machines into Deep Belief Networks enabled greedy layer-wise pre-training, paving the way for today’s generative and transfer-learning systems.'
+      }
+    ]
+  },
+  {
+    id: 'scene-7',
+    num: 7,
+    module: 'ARCHIVE · MODEL QUESTION PAPER',
+    title: 'CST 384 Solved Exam Vault',
+    formula: 'KTU Sixth Semester B.Tech (Minor) · 100 Marks · 3 Hours\nPart A: 10 × 3 = 30 Marks  |  Part B: 5 × 14 = 70 Marks  |  CO1–CO5 Mapped',
+    cite: 'Complete Official Model Question Paper & Answer Key · Press [E] or click Exam Vault',
+    notes: 'Open the Solved Exam Vault to review all 20 questions (Part A & Part B), numerical derivations, CO-PO mapping, and textbook references.',
+    beats: [
+      {
+        desc: 'All five modules converge in the CST 384 examination archive. Launch the interactive Solved Exam Vault to search, study, and verify every Part A (3-mark) and Part B (14-mark) model solution, formula, and CO–PO mapping.',
+        narration: 'You have journeyed across all five modules of Concepts in Deep Learning—from the bias-variance terrain and backpropagation to convolutional tensors, LSTM memory highways, and semantic embeddings. Open the Solved Exam Vault at any time to inspect complete model answers for all twenty CST 384 examination questions, along with course outcome mappings and textbook references.'
+      },
+      {
+        desc: 'Use Documentary Mode for hands-free revision, Explore Mode to manipulate every 3D mathematical simulation, or export the full synchronized transcript as TXT, SRT, or WebVTT.',
+        narration: 'Thank you for experiencing Concepts in Deep Learning, CST 384. Switch to Explore mode to experiment with the 3D simulations, or open the Exam Vault to master every question.'
+      }
+    ]
+  }
+];
+
+/* Complete Solved CST 384 Exam Vault Data */
+const EXAM_VAULT = [
+  { id: 'Q1', part: 'partA', marks: '3 Marks · Mod 1', q: 'Distinguish between Supervised Learning and Reinforcement Learning with an example.', a: '• Supervised Learning: Trains on static labeled input-output pairs (ground truth). Immediate explicit feedback. Goal: map inputs to correct outputs. Example: Email spam detection.\n• Reinforcement Learning: Agent interacts with an environment receiving delayed reward/penalty signals (no explicit labels). Goal: learn a policy maximizing cumulative reward. Example: Chess / AlphaGo (+1 win, -1 loss).' },
+  { id: 'Q2', part: 'partA', marks: '3 Marks · Mod 1', q: 'Differentiate Classification and Regression.', a: '• Classification: Predicts discrete class labels (categories). Output layer: Softmax/Sigmoid. Loss: Cross-entropy. Metrics: Accuracy, Precision, Recall, F1. Example: Disease diagnosis.\n• Regression: Predicts continuous real-valued quantities. Output layer: Linear. Loss: MSE/MAE. Metrics: R², RMSE, MAE. Example: House price or stock value prediction.' },
+  { id: 'Q3', part: 'partA', marks: '3 Marks · Mod 1', q: 'Compare Overfitting and Underfitting. How do they affect model generalization?', a: '• Overfitting (High Variance, Low Bias): Model memorizes training noise → very low training error, very high test error. Remedies: Regularization, dropout, early stopping, more data.\n• Underfitting (High Bias, Low Variance): Model too simple → high training AND high test error. Remedies: Increase complexity, add features, train longer.\n• Generalization: Both degrade unseen performance; optimal generalization sits at the bias-variance sweet spot.' },
+  { id: 'Q4', part: 'partA', marks: '3 Marks · Mod 2', q: 'Why cannot a single perceptron simulate the XOR function? How is this limitation overcome?', a: '• Reason: A single perceptron computes f(w₁x₁ + w₂x₂ + b), defining one straight hyperplane. XOR [(0,0)→0, (0,1)→1, (1,0)→1, (1,1)→0] is NOT linearly separable.\n• Solution: Use a Multi-Layer Perceptron (MLP) with at least one hidden layer (e.g., 2-2-1) and non-linear activations (ReLU/sigmoid). The hidden layer warps input space so classes become linearly separable.' },
+  { id: 'Q5', part: 'partA', marks: '3 Marks · Mod 3', q: 'Illustrate the Strengths and Weaknesses of Convolutional Neural Networks (CNNs).', a: '• Strengths: Local connectivity & weight sharing (drastically fewer params); translation invariance via pooling; automatic hierarchical feature learning; SOTA on vision tasks.\n• Weaknesses: High GPU compute cost; requires large labeled datasets; weak spatial pose reasoning; not equivariant to large rotations/scale without augmentation; black-box explainability.' },
+  { id: 'Q6', part: 'partA', marks: '3 Marks · Mod 3', q: 'Illustrate Convolution and Pooling Operations with an Example.', a: '• Convolution: Slides a 3×3 filter over a 4×4 input (stride=1, pad=0), computing element-wise multiply + sum → 2×2 output feature map. Example first element = 5.\n• Max Pooling: 2×2 pool (stride=2) takes max of each non-overlapping 2×2 region (e.g., [1,3; 2,5] → 5), halving spatial dimensions and providing translation invariance.' },
+  { id: 'Q7', part: 'partA', marks: '3 Marks · Mod 3', q: 'How many parameters are in AlexNet? Why is the dataset size (1.2 million) important?', a: '• Parameters: ~60 million total (~3.7M in 5 Conv layers, ~58.6M in 3 FC layers).\n• Why 1.2M ImageNet images mattered: Prevents severe overfitting of 60M weights; enables diverse generalizable features; justifies deep architecture over shallow models; supports data augmentation; ensures statistically reliable benchmarks.' },
+  { id: 'Q8', part: 'partA', marks: '3 Marks · Mod 4', q: 'Explain unfolding a recursive/recurrent computation into a computational graph.', a: '• Unfolding (unrolling) expands a cyclic RNN recurrence h(t) = f(W·h(t−1) + U·x(t) + b) across T time steps into an acyclic directed graph: h(0) → h(1) → h(2) → h(3).\n• Advantages: Enables Backpropagation Through Time (BPTT), makes optimization tractable, and shares identical weight matrices (W, U, b) across all time steps.' },
+  { id: 'Q9', part: 'partA', marks: '3 Marks · Mod 5', q: 'Illustrate the use of Deep Learning concepts in Speech Recognition.', a: '• Pipeline: Raw audio → Spectrogram/MFCC extraction → CNN (local phoneme patterns) → RNN/LSTM (temporal dependencies) → Attention/Transformer (long-range context) → CTC Loss (variable-length alignment without frame labels).\n• Models: Baidu DeepSpeech, OpenAI Whisper.' },
+  { id: 'Q10', part: 'partA', marks: '3 Marks · Mod 5', q: 'What is an Autoencoder? Give one application.', a: '• Definition: Unsupervised neural network with an Encoder z = f_enc(x) compressing input into a bottleneck latent code, and a Decoder x̂ = f_dec(z) reconstructing input by minimizing ||x − x̂||².\n• Application: Manufacturing anomaly detection—trained on defect-free items, high reconstruction error flags defective products.' },
+  { id: 'Q11', part: 'partB', marks: '14 Marks · Mod 1', q: '(a) Explain Task (T), Performance (P), Experience (E) with two examples [10]. (b) Bias-Variance Trade-off [4].', a: '(a) Mitchell’s Definition:\n• Task (T): Problem to solve (classification, regression, translation, anomaly detection).\n• Performance (P): Quantitative metric on unseen TEST data (Accuracy/F1/AUC for classification; MSE/RMSE/R² for regression).\n• Experience (E): Dataset or interactions (supervised, unsupervised, RL).\n• Ex 1 (MNIST): T = classify digits 0–9; P = test accuracy; E = 60,000 labeled images.\n• Ex 2 (Pneumonia X-Ray): T = Normal vs Pneumonia; P = F1 & AUC-ROC; E = 5,000 radiologist-annotated X-rays.\n\n(b) Bias-Variance Trade-off: Total Error = Bias² + Variance + Noise. High bias = underfitting (simple models); High variance = overfitting (complex models). Balanced via L1/L2 regularization, dropout, ensembles, and cross-validation.' },
+  { id: 'Q12', part: 'partB', marks: '14 Marks · Mod 1', q: '(a) Web Search, PageRank, Recommender Systems [10]. (b) Hyperparameters in ML [4].', a: '(a) Applications:\n• Web Search: Semantic query understanding (BERT/Transformers) + neural document ranking.\n• PageRank: Models web as directed graph. PR(A) = (1 − d) + d · Σ[PR(Tᵢ)/C(Tᵢ)], d ≈ 0.85.\n• Recommender Systems: Collaborative filtering (user-item embeddings), Content-based (item features), Hybrid (Netflix, YouTube DNN).\n\n(b) Hyperparameters: Learning rate (η), Epochs, Batch size, Regularization (λ), Network architecture (layers/units), Activation functions, Dropout rate (0.2–0.5).' },
+  { id: 'Q13', part: 'partB', marks: '14 Marks · Mod 2', q: '(a) How MLPs learn higher-level features [7]. (b) Gradient Descent, Delta Rule & why SGD is needed [7].', a: '(a) Hierarchical Representation: h⁽ˡ⁾ = f(W⁽ˡ⁾h⁽ˡ⁻¹⁾ + b⁽ˡ⁾). Layer 1 learns edges/corners → Layer 2 curves/textures → Layer 3+ semantic parts/objects. Non-linear activations prevent layer collapse; backpropagation aligns filters to minimize loss.\n\n(b) Optimization:\n• Gradient Descent: θ ← θ − η∇L(θ).\n• Delta Rule (Widrow-Hoff): Δwᵢ = η(t − y)xᵢ minimizing ½Σ(t−y)².\n• Why SGD: Full batch GD is O(N) per step (too slow for millions of samples). SGD/Mini-batch SGD enables fast updates, online learning, GPU parallelism, and gradient noise that escapes sharp local minima.' },
+  { id: 'Q14', part: 'partB', marks: '14 Marks · Mod 2', q: '(a) Backpropagation numerical for x=[-1,1], t=+1, α=0.3, bipolar sigmoid [7]. (b) Backprop SGD algorithm & Momentum [7].', a: '(a) Exact Step-by-Step Solution:\n1. Hidden Forward: z_in1 = 0.2 + 0.5(-1) + (-0.1)(1) = -0.4 → z1 = -0.1974; z_in2 = 0.4 + (-0.6)(-1) + 0.7(1) = 1.7 → z2 = 0.6909.\n2. Output Forward: y_in = 0.3 + (-0.4)(-0.1974) + 0.2(0.6909) = 0.5172 → y = 0.2529.\n3. Output Error: f′(y_in) = 0.5(1 − 0.2529²) = 0.4680 → δ_k = (1 − 0.2529)(0.4680) = 0.3496.\n4. Updated Output Weights: w1_new = -0.4207, w2_new = 0.2724, w0_new = 0.4049.\n5. Hidden Errors: δ₁ = -0.0672, δ₂ = 0.0183.\n6. Updated Hidden Weights: v11_new = 0.5202, v21_new = -0.1202, v01_new = 0.1798, v12_new = -0.6055, v22_new = 0.7055, v02_new = 0.4055.\n\n(b) Momentum: vₜ = βvₜ₋₁ + η∇W; W ← W − vₜ (β ≈ 0.9). Accelerates consistent directions, dampens ravine oscillations, and coasts past shallow local minima.' },
+  { id: 'Q15', part: 'partB', marks: '14 Marks · Mod 3', q: '(a) CNN params for 112×112×3, 64×(5×5), s=2, p=0 [5]. (b) Softmax on X=[-1,0,3,5] [4]. (c) CNN Architecture [5].', a: '(a) Params per kernel = 5×5×3 + 1 = 76. Total = 76 × 64 = 4,864. Output = ⌊(112 − 5)/2⌋ + 1 = 54 → 54×54×64.\n\n(b) Softmax: e⁻¹=0.3679, e⁰=1.0000, e³=20.0855, e⁵=148.4132; Σ = 169.8666.\nOutput = [0.0022, 0.0059, 0.1182, 0.8737] (sums to 1.0).\n\n(c) CNN Architecture: Input (H×W×C) → [CONV → ReLU → POOL]×N → Flatten → [FC → ReLU]×M → Softmax.' },
+  { id: 'Q16', part: 'partB', marks: '14 Marks · Mod 3', q: '(a) Early Stopping, Dropout, Weight Decay [9]. (b) CNN Backpropagation for higher-order features [5].', a: '(a) Regularization:\n• Early Stopping: Halt when validation loss stops improving for patience epochs; restore best checkpoint.\n• Dropout: Randomly zero fraction p of activations during training (scale by 1/(1−p)); prevents co-adaptation (ensemble of 2^N nets).\n• Weight Decay (L2): L_total = L + λΣwᵢ²; shrinks weights by (1 − 2ηλ) each step.\n\n(b) CNN Backprop: Gradients flow backward through ReLU (zeroed if ≤0), MaxPool (routed only to max index), and Conv (accumulated across all spatial positions due to weight sharing), automatically tuning hierarchical filters.' },
+  { id: 'Q17', part: 'partB', marks: '14 Marks · Mod 4', q: '(a) Working of RNN & BPTT [8]. (b) Working of LSTM [6].', a: '(a) RNN & BPTT: h(t) = f(W_hh·h(t−1) + W_xh·x(t) + b_h). BPTT unrolls across T steps, computes L = ΣL_t, and accumulates ∂L/∂h(t) = ∂L_t/∂h(t) + W_hhᵀ·∂L/∂h(t+1). Truncated BPTT limits unroll depth k.\n\n(b) LSTM Gates:\n• Forget: fₜ = σ(W_f[hₜ₋₁, xₜ] + b_f)\n• Input: iₜ = σ(W_i[hₜ₋₁, xₜ] + b_i), gₜ = tanh(W_g[hₜ₋₁, xₜ] + b_g)\n• Cell Update: Cₜ = fₜ ⊙ Cₜ₋₁ + iₜ ⊙ gₜ (additive highway prevents vanishing gradients)\n• Output: oₜ = σ(W_o[hₜ₋₁, xₜ] + b_o), hₜ = oₜ ⊙ tanh(Cₜ).' },
+  { id: 'Q18', part: 'partB', marks: '14 Marks · Mod 4', q: '(a) Vanishing & Exploding Gradient problems [8]. (b) Why RNNs suffer & how to overcome [6].', a: '(a) Vanishing (||W|| < 1): Product of T Jacobians → 0; early layers stop learning. Exploding (||W|| > 1): Product → ∞; loss becomes NaN.\n\n(b) Why RNNs suffer: Repeated multiplication by the same W_hh across T steps + saturating tanh/sigmoid derivatives.\nSolutions: 1) LSTM/GRU additive cell state, 2) Gradient Clipping, 3) Orthogonal weight initialization, 4) Residual/Skip connections, 5) Truncated BPTT, 6) ReLU/GELU.' },
+  { id: 'Q19', part: 'partB', marks: '14 Marks · Mod 5', q: '(a) Explain any two Word Embedding techniques [8]. (b) Merits & Demerits of Autoencoders in CV [6].', a: '(a) Word Embeddings:\n• Word2Vec (Mikolov 2013): Predictive 2-layer net using CBOW (context→center) or Skip-Gram (center→context) with negative sampling. Linear arithmetic: king − man + woman ≈ queen.\n• GloVe (Pennington 2014): Factorizes global co-occurrence matrix: wᵢᵀwⱼ + bᵢ + bⱼ ≈ log(Xᵢⱼ).\n\n(b) Autoencoders in CV:\n• Merits: Unsupervised feature learning, dimensionality reduction, denoising, anomaly detection, VAE generation.\n• Demerits: Blurry reconstructions (MSE averaging), entangled latent space, weaker generative quality than GANs.' },
+  { id: 'Q20', part: 'partB', marks: '14 Marks · Mod 5', q: '(a) Representation Learning in Object Classification [7]. (b) Compare Boltzmann Machine vs Deep Belief Network [7].', a: '(a) Representation Learning: Replaces manual SIFT/HOG features with end-to-end CNN learning (pixels → edges → parts → objects). Transfer learning (e.g., ImageNet ResNet-50 fine-tuned on 500 X-rays) reuses learned features.\n\n(b) BM vs DBN:\n• Boltzmann Machine: Single undirected energy-based graph with intra-layer links; MCMC/CD training is intractable at scale.\n• Deep Belief Network: Stack of Restricted Boltzmann Machines (no intra-layer links); greedy layer-wise pre-training + backprop fine-tuning (Hinton 2006); efficient upward inference.' },
+  { id: 'CO-PO', part: 'copo', marks: 'Syllabus Metadata', q: 'CST 384 Course Outcomes (CO1–CO5), PO Mapping & Textbooks', a: '• CO1 (Understand): Basic concepts in machine learning → PO1, PO2, PO3, PO4, PO12.\n• CO2 (Understand): Validation process using hyperparameters & validation sets → PO1–PO4, PO12.\n• CO3 (Apply): Feedforward neural networks & training process → PO1–PO5, PO12.\n• CO4 (Apply): Build CNN & RNN models for use cases → PO1–PO6, PO12.\n• CO5 (Apply): Apply deep learning models to practical applications → PO1–PO6, PO12.\n\nTextbooks:\n1. Goodfellow, Bengio, Courville — Deep Learning (MIT Press, 2015)\n2. Zhang, Lipton, Li, Smola — Dive into Deep Learning (2019)\n3. Charu C. Aggarwal — Neural Networks and Deep Learning (Springer, 2018)' }
+];
+
+/* ============================================================================
+   2. APPLICATION STATE
+   ============================================================================ */
+const state = {
+  sceneIdx: 0,
+  beatIdx: 0,
+  mode: 'documentary', // documentary | explore | presenter
+  playing: false,
+  voiceEnabled: true,
+  subtitlesEnabled: true,
+  masterMuted: false,
+  ambVolume: 0.35,
+  speed: 1.0,
+  started: false,
+  presenterSeconds: 0,
+  // Interactive simulation states
+  complexity: 4.5,       // Scene 2
+  xorWarp: false,        // Scene 3
+  bpStep: 0,             // Scene 3 Q14(a) step 0..6
+  cnnIn: 112, cnnC: 3, cnnK: 5, cnnN: 64, cnnS: 2, cnnP: 0, // Scene 4
+  softmaxVals: [-1, 0, 3, 5], // Scene 4
+  rnnNorm: 0.72,         // Scene 5
+  lstmMode: false,       // Scene 5
+  mod5Mode: 'word2vec'   // Scene 6: 'word2vec' | 'autoencoder'
+};
+
+/* ============================================================================
+   3. PROCEDURAL WEB AUDIO ENGINE WITH AUTOMATIC NARRATION DUCKING
+   ============================================================================ */
+const AudioEngine = (() => {
+  let ctx = null, masterGain = null, ambGain = null, osc1 = null, osc2 = null, filter = null;
+  let initialized = false;
+
+  function init() {
+    if (initialized) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = state.masterMuted ? 0 : 0.8;
+      masterGain.connect(ctx.destination);
+
+      ambGain = ctx.createGain();
+      ambGain.gain.value = state.ambVolume * 0.22;
+      ambGain.connect(masterGain);
+
+      filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+      filter.connect(ambGain);
+
+      osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.value = 65.41; // C2
+      osc1.connect(filter);
+      osc1.start();
+
+      osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.value = 98.0; // G2
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.35;
+      osc2.connect(g2);
+      g2.connect(filter);
+      osc2.start();
+
+      initialized = true;
+    } catch (e) { /* Audio unavailable */ }
+  }
+
+  function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
+
+  function duck(isSpeaking) {
+    if (!ctx || !ambGain) return;
+    const target = state.ambVolume * (isSpeaking ? 0.08 : 0.24);
+    ambGain.gain.setTargetAtTime(target, ctx.currentTime, 0.25);
+  }
+
+  function setAmbVolume(v) {
+    state.ambVolume = v;
+    if (!ctx || !ambGain) return;
+    ambGain.gain.setTargetAtTime(v * 0.22, ctx.currentTime, 0.1);
+  }
+
+  function setMute(m) {
+    state.masterMuted = m;
+    if (!ctx || !masterGain) return;
+    masterGain.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.1);
+  }
+
+  function chime(freq = 440, dur = 0.35) {
+    if (!ctx || state.masterMuted) return;
+    try {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(freq * 1.5, ctx.currentTime + dur);
+      g.gain.setValueAtTime(0.08, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      o.connect(g);
+      g.connect(masterGain);
+      o.start();
+      o.stop(ctx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function shiftHarmony(sceneIdx) {
+    if (!ctx || !osc1 || !osc2) return;
+    const roots = [65.41, 73.42, 82.41, 87.31, 98.00, 110.0, 65.41];
+    const r = roots[sceneIdx % roots.length];
+    osc1.frequency.setTargetAtTime(r, ctx.currentTime, 0.6);
+    osc2.frequency.setTargetAtTime(r * 1.5, ctx.currentTime, 0.6);
+  }
+
+  return { init, resume, duck, setAmbVolume, setMute, chime, shiftHarmony };
+})();
+
+/* ============================================================================
+   4. SYNCHRONIZED VOICE NARRATION (WEB SPEECH API)
+   ============================================================================ */
+let speechTimer = null;
+
+function stopNarration() {
+  if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  AudioEngine.duck(false);
+}
+
+function speakCurrentBeat() {
+  stopNarration();
+  const scene = SCENES[state.sceneIdx];
+  const beat = scene.beats[state.beatIdx];
+  const subEl = document.getElementById('subtitle-bar');
+  subEl.textContent = beat.narration;
+
+  if (!state.playing) return;
+
+  // Auto-demo choreography in Documentary mode
+  if (state.mode === 'documentary') {
+    runAutoDemoForBeat(state.sceneIdx, state.beatIdx);
+  }
+
+  if (state.voiceEnabled && !state.masterMuted && 'speechSynthesis' in window) {
+    try {
+      const u = new SpeechSynthesisUtterance(beat.narration);
+      u.rate = state.speed;
+      u.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const pref = voices.find(v => /en-(US|GB|IN)/i.test(v.lang) && /Natural|Google|Samantha|Daniel/i.test(v.name)) ||
+                   voices.find(v => /^en/i.test(v.lang));
+      if (pref) u.voice = pref;
+
+      u.onstart = () => AudioEngine.duck(true);
+      u.onend = () => {
+        AudioEngine.duck(false);
+        if (state.playing && state.mode === 'documentary') {
+          speechTimer = setTimeout(advanceBeatOrScene, 900);
+        }
+      };
+      u.onerror = () => {
+        AudioEngine.duck(false);
+        if (state.playing && state.mode === 'documentary') {
+          speechTimer = setTimeout(advanceBeatOrScene, 6000 / state.speed);
+        }
+      };
+      window.speechSynthesis.speak(u);
+      return;
+    } catch (e) {}
+  }
+
+  // Fallback timer if voice muted or unsupported
+  if (state.mode === 'documentary') {
+    const words = beat.narration.split(/\s+/).length;
+    const ms = Math.max(4000, (words / 2.4) * 1000 / state.speed);
+    speechTimer = setTimeout(advanceBeatOrScene, ms);
+  }
+}
+
+function advanceBeatOrScene() {
+  const scene = SCENES[state.sceneIdx];
+  if (state.beatIdx < scene.beats.length - 1) {
+    goToScene(state.sceneIdx, state.beatIdx + 1);
+  } else if (state.sceneIdx < SCENES.length - 1) {
+    goToScene(state.sceneIdx + 1, 0);
+  } else {
+    state.playing = false;
+    updatePlayButton();
+  }
+}
+
+function runAutoDemoForBeat(sIdx, bIdx) {
+  if (sIdx === 1) {
+    state.complexity = bIdx === 0 ? 8.5 : 4.5;
+    renderSimPanel();
+  } else if (sIdx === 2) {
+    state.xorWarp = (bIdx === 0);
+    state.bpStep = (bIdx === 1) ? 6 : 0;
+    renderSimPanel();
+  } else if (sIdx === 4) {
+    state.lstmMode = (bIdx === 1);
+    state.rnnNorm = bIdx === 0 ? 0.65 : 1.0;
+    renderSimPanel();
+  } else if (sIdx === 5) {
+    state.mod5Mode = bIdx === 0 ? 'word2vec' : 'autoencoder';
+    renderSimPanel();
+    buildSceneGeometry(5);
+  }
+}
+
+/* ============================================================================
+   5. THREE.JS + CUSTOM GLSL 3D CINEMATIC ENGINE (WITH 2D CANVAS FALLBACK)
+   ============================================================================ */
+let renderer, threeScene, camera, activeGroup, starField;
+let useFallback2D = false;
+let camTargetTheta = 0.35, camTargetPhi = 1.25, camTargetRadius = 11;
+let camTheta = 0.35, camPhi = 1.25, camRadius = 11;
+let isDragging = false, lastX = 0, lastY = 0;
+let terrainShaderMat = null;
+let sceneAnimators = [];
+
+function init3DEngine() {
+  const canvas = document.getElementById('gl-canvas');
+  try {
+    if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    threeScene = new THREE.Scene();
+    threeScene.fog = new THREE.FogExp2(0x07090e, 0.032);
+
+    camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+
+    // Lighting
+    const amb = new THREE.AmbientLight(0x94a3b8, 0.75);
+    threeScene.add(amb);
+    const key = new THREE.PointLight(0xe0522b, 2.2, 45);
+    key.position.set(8, 10, 8);
+    threeScene.add(key);
+    const fill = new THREE.PointLight(0x38bdf8, 1.8, 45);
+    fill.position.set(-10, -4, 6);
+    threeScene.add(fill);
+
+    // Persistent Starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 900;
+    const pos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount * 3; i++) pos[i] = (Math.random() - 0.5) * 90;
+    starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0x64748b, size: 0.14, transparent: true, opacity: 0.65 });
+    starField = new THREE.Points(starGeo, starMat);
+    threeScene.add(starField);
+
+    activeGroup = new THREE.Group();
+    threeScene.add(activeGroup);
+
+    buildSceneGeometry(0);
+    setupPointerOrbit(canvas);
+    window.addEventListener('resize', onResize);
+    animate3D(0);
+  } catch (err) {
+    useFallback2D = true;
+    document.getElementById('gl-canvas').style.display = 'none';
+    const fc = document.getElementById('fallback-canvas');
+    fc.style.display = 'block';
+    initFallback2D(fc);
+  }
+}
+
+function onResize() {
+  if (!renderer || !camera) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function setupPointerOrbit(el) {
+  el.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener('mouseup', () => isDragging = false);
+  window.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    camTargetTheta -= (e.clientX - lastX) * 0.006;
+    camTargetPhi = Math.max(0.35, Math.min(2.6, camTargetPhi - (e.clientY - lastY) * 0.006));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  el.addEventListener('wheel', e => {
+    camTargetRadius = Math.max(5.5, Math.min(20, camTargetRadius + e.deltaY * 0.008));
+  }, { passive: true });
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) { isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!isDragging || e.touches.length !== 1) return;
+    camTargetTheta -= (e.touches[0].clientX - lastX) * 0.007;
+    camTargetPhi = Math.max(0.35, Math.min(2.6, camTargetPhi - (e.touches[0].clientY - lastY) * 0.007));
+    lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
+  }, { passive: true });
+  el.addEventListener('touchend', () => isDragging = false);
+}
+
+function clearActiveGroup() {
+  sceneAnimators = [];
+  terrainShaderMat = null;
+  if (!activeGroup) return;
+  while (activeGroup.children.length) {
+    const obj = activeGroup.children[0];
+    activeGroup.remove(obj);
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+      else obj.material.dispose();
+    }
+  }
+}
+
+function buildSceneGeometry(idx) {
+  if (useFallback2D || !activeGroup) return;
+  clearActiveGroup();
+
+  // SCENE 1: 4 Orbiting Pillars Constellation (Data, Models, Objective, Optimization)
+  if (idx === 0) {
+    camTargetRadius = 11.5; camTargetPhi = 1.25;
+    const core = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.1, 2),
+      new THREE.MeshStandardMaterial({ color: 0xe0522b, emissive: 0x551808, wireframe: true })
+    );
+    activeGroup.add(core);
+
+    const colors = [0x38bdf8, 0xe0522b, 0xf59e0b, 0x10b981];
+    const pillars = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const node = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.62, 1),
+        new THREE.MeshStandardMaterial({ color: colors[i], emissive: colors[i], emissiveIntensity: 0.35, roughness: 0.3 })
+      );
+      node.position.set(Math.cos(a) * 3.8, Math.sin(a * 2) * 0.8, Math.sin(a) * 3.8);
+      activeGroup.add(node);
+      pillars.push(node);
+
+      // Orbit ring
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(3.8, 0.015, 8, 96),
+        new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.45 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      activeGroup.add(ring);
+    }
+
+    // Flowing data packet particles
+    const packets = [];
+    for (let i = 0; i < 32; i++) {
+      const p = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 8, 8),
+        new THREE.MeshBasicMaterial({ color: colors[i % 4] })
+      );
+      activeGroup.add(p);
+      packets.push({ mesh: p, offset: i / 32, pillar: i % 4 });
+    }
+
+    sceneAnimators.push(t => {
+      core.rotation.y = t * 0.4;
+      core.rotation.x = t * 0.25;
+      pillars.forEach((n, i) => {
+        const a = t * 0.35 + (i / 4) * Math.PI * 2;
+        n.position.set(Math.cos(a) * 3.8, Math.sin(t + i) * 0.7, Math.sin(a) * 3.8);
+        n.rotation.y = t * 0.9;
+      });
+      packets.forEach(pk => {
+        const prog = (t * 0.4 + pk.offset) % 1;
+        const target = pillars[pk.pillar].position;
+        pk.mesh.position.lerpVectors(new THREE.Vector3(0, 0, 0), target, prog);
+      });
+    });
+  }
+
+  // SCENE 2: Custom GLSL Vertex-Displaced Generalization Terrain
+  else if (idx === 1) {
+    camTargetRadius = 11.5; camTargetPhi = 1.05;
+    const planeGeo = new THREE.PlaneGeometry(10, 10, 64, 64);
+    planeGeo.rotateX(-Math.PI / 2);
+
+    terrainShaderMat = new THREE.ShaderMaterial({
+      wireframe: true,
+      uniforms: {
+        uTime: { value: 0 },
+        uComplexity: { value: state.complexity }
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uComplexity;
+        varying float vHeight;
+        void main() {
+          vec3 p = position;
+          float freq = 0.45 + uComplexity * 0.24;
+          float amp = 0.45 + (uComplexity - 1.0) * 0.14;
+          float basin = (p.x * p.x + p.z * p.z) * 0.045;
+          float ripples = sin(p.x * freq + uTime * 0.8) * cos(p.z * freq - uTime * 0.6) * amp;
+          p.y = basin + ripples - 1.2;
+          vHeight = p.y;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying float vHeight;
+        void main() {
+          float h = clamp((vHeight + 1.5) / 3.5, 0.0, 1.0);
+          vec3 low = vec3(0.06, 0.72, 0.50);
+          vec3 mid = vec3(0.22, 0.74, 0.97);
+          vec3 high = vec3(0.88, 0.32, 0.17);
+          vec3 col = mix(low, mid, smoothstep(0.0, 0.5, h));
+          col = mix(col, high, smoothstep(0.45, 1.0, h));
+          gl_FragColor = vec4(col, 0.92);
+        }
+      `
+    });
+    const terrain = new THREE.Mesh(planeGeo, terrainShaderMat);
+    activeGroup.add(terrain);
+
+    // Glowing minimum marker sphere
+    const marker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    activeGroup.add(marker);
+
+    sceneAnimators.push(t => {
+      if (terrainShaderMat) {
+        terrainShaderMat.uniforms.uTime.value = t;
+        terrainShaderMat.uniforms.uComplexity.value += (state.complexity - terrainShaderMat.uniforms.uComplexity.value) * 0.08;
+      }
+      marker.position.set(Math.sin(t * 0.7) * 0.6, -0.8 + Math.cos(t * 1.4) * 0.2, Math.cos(t * 0.7) * 0.6);
+    });
+  }
+
+  // SCENE 3: 3D Multi-Layer Perceptron (2-2-1) + XOR Space Warp
+  else if (idx === 2) {
+    camTargetRadius = 10.5; camTargetPhi = 1.32;
+    const layers = [
+      [new THREE.Vector3(-3.5, 1.4, 0), new THREE.Vector3(-3.5, -1.4, 0)],
+      [new THREE.Vector3(0, 1.8, 0), new THREE.Vector3(0, -1.8, 0)],
+      [new THREE.Vector3(3.5, 0, 0)]
+    ];
+    const nodeColors = [0x38bdf8, 0xf59e0b, 0xe0522b];
+    const nodes = [];
+    layers.forEach((l, li) => {
+      l.forEach(pos => {
+        const m = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 24, 24),
+          new THREE.MeshStandardMaterial({ color: nodeColors[li], emissive: nodeColors[li], emissiveIntensity: 0.35 })
+        );
+        m.position.copy(pos);
+        activeGroup.add(m);
+        nodes.push(m);
+      });
+    });
+
+    // Weighted Edges
+    const edges = [];
+    for (let li = 0; li < layers.length - 1; li++) {
+      layers[li].forEach(p1 => {
+        layers[li + 1].forEach(p2 => {
+          const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+          const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.7 }));
+          activeGroup.add(line);
+          edges.push({ p1, p2 });
+        });
+      });
+    }
+
+    // Pulsing signal spheres
+    const pulses = edges.map((e, i) => {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+      activeGroup.add(s);
+      return { mesh: s, p1: e.p1, p2: e.p2, off: i * 0.17 };
+    });
+
+    // XOR 4 points + separating plane
+    const xorPts = [
+      { p: new THREE.Vector3(-1.4, -2.8, -1.4), c: 0x38bdf8, cls: 0 },
+      { p: new THREE.Vector3(1.4, -2.8, 1.4), c: 0x38bdf8, cls: 0 },
+      { p: new THREE.Vector3(-1.4, -2.8, 1.4), c: 0xe0522b, cls: 1 },
+      { p: new THREE.Vector3(1.4, -2.8, -1.4), c: 0xe0522b, cls: 1 }
+    ];
+    const xorMeshes = xorPts.map(pt => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), new THREE.MeshStandardMaterial({ color: pt.c, emissive: pt.c, emissiveIntensity: 0.4 }));
+      m.position.copy(pt.p);
+      activeGroup.add(m);
+      return { mesh: m, base: pt.p.clone(), cls: pt.cls };
+    });
+
+    const sepPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 4.2),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide, transparent: true, opacity: 0.22 })
+    );
+    sepPlane.rotation.x = Math.PI / 2;
+    sepPlane.position.y = -2.35;
+    activeGroup.add(sepPlane);
+
+    sceneAnimators.push(t => {
+      const backpropDir = state.bpStep >= 3;
+      pulses.forEach(p => {
+        const u = (t * 0.55 + p.off) % 1;
+        p.mesh.material.color.setHex(backpropDir ? 0xe0522b : 0x10b981);
+        if (backpropDir) p.mesh.position.lerpVectors(p.p2, p.p1, u);
+        else p.mesh.position.lerpVectors(p.p1, p.p2, u);
+      });
+      xorMeshes.forEach(xm => {
+        const targetY = state.xorWarp ? (xm.cls === 1 ? -1.75 : -2.95) : -2.8;
+        xm.mesh.position.y += (targetY - xm.mesh.position.y) * 0.08;
+        xm.mesh.rotation.y = t * 0.8;
+      });
+      sepPlane.visible = state.xorWarp;
+    });
+  }
+
+  // SCENE 4: CNN 3D Volumetric Tensor Pipeline + Sweeping Kernel + Softmax Bars
+  else if (idx === 3) {
+    camTargetRadius = 12.5; camTargetPhi = 1.22;
+    const stages = [
+      { x: -4.2, w: 0.5, h: 3.2, d: 3.2, col: 0x38bdf8 }, // Input 112x112x3
+      { x: -1.8, w: 1.0, h: 2.3, d: 2.3, col: 0xe0522b }, // Conv 54x54x64
+      { x: 0.6,  w: 1.0, h: 1.5, d: 1.5, col: 0xf59e0b }, // MaxPool
+      { x: 2.6,  w: 0.45, h: 2.4, d: 0.45, col: 0x8b5cf6 } // FC
+    ];
+    stages.forEach(s => {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(s.w, s.h, s.d),
+        new THREE.MeshStandardMaterial({ color: s.col, transparent: true, opacity: 0.55, wireframe: false })
+      );
+      box.position.x = s.x;
+      activeGroup.add(box);
+      const wire = new THREE.Mesh(
+        new THREE.BoxGeometry(s.w + 0.02, s.h + 0.02, s.d + 0.02),
+        new THREE.MeshBasicMaterial({ color: s.col, wireframe: true })
+      );
+      wire.position.x = s.x;
+      activeGroup.add(wire);
+    });
+
+    // Sweeping 5x5 Kernel
+    const kernel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.72, 0.72),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true })
+    );
+    kernel.position.x = -4.2;
+    activeGroup.add(kernel);
+
+    // 4 Live Softmax 3D Probability Bars
+    const softBars = [];
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 1, 0.32),
+        new THREE.MeshStandardMaterial({ color: i === 3 ? 0x10b981 : 0x38bdf8, emissive: 0x064e3b, emissiveIntensity: 0.3 })
+      );
+      bar.position.set(4.3, -1.2, -1.05 + i * 0.7);
+      activeGroup.add(bar);
+      softBars.push(bar);
+    }
+
+    sceneAnimators.push(t => {
+      kernel.position.y = Math.sin(t * 1.6) * 1.1;
+      kernel.position.z = Math.cos(t * 0.9) * 1.1;
+      const probs = computeSoftmax(state.softmaxVals);
+      softBars.forEach((b, i) => {
+        const targetH = Math.max(0.08, probs[i] * 3.2);
+        b.scale.y += (targetH - b.scale.y) * 0.1;
+        b.position.y = -1.5 + b.scale.y * 0.5;
+      });
+    });
+  }
+
+  // SCENE 5: RNN Unfolding Computational Graph + BPTT Gradient Wave
+  else if (idx === 4) {
+    camTargetRadius = 11.5; camTargetPhi = 1.28;
+    const steps = 5;
+    const cells = [];
+    for (let i = 0; i < steps; i++) {
+      const x = (i - 2) * 2.1;
+      const cell = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 1.0, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.4 })
+      );
+      cell.position.set(x, 0, 0);
+      activeGroup.add(cell);
+      cells.push(cell);
+
+      // Input node below
+      const inp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      inp.position.set(x, -1.8, 0);
+      activeGroup.add(inp);
+
+      // Output node above
+      const out = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
+      out.position.set(x, 1.8, 0);
+      activeGroup.add(out);
+    }
+
+    // LSTM Cell State Highway Tube
+    const highway = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.09, 9.2, 16),
+      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    );
+    highway.rotation.z = Math.PI / 2;
+    highway.position.y = 0.95;
+    activeGroup.add(highway);
+
+    sceneAnimators.push(t => {
+      highway.visible = state.lstmMode;
+      cells.forEach((c, i) => {
+        const distFromEnd = (steps - 1) - i;
+        const gradMag = state.lstmMode ? 1.0 : Math.pow(state.rnnNorm, distFromEnd * 1.4);
+        const clamped = Math.min(2.0, Math.max(0.15, gradMag));
+        const pulse = 0.85 + Math.sin(t * 3 - distFromEnd * 0.8) * 0.12;
+        c.scale.setScalar(clamped * 0.85 * pulse);
+        if (state.lstmMode) c.material.color.setHex(0x10b981);
+        else if (state.rnnNorm > 1.08) c.material.color.setHex(0xe0522b);
+        else if (state.rnnNorm < 0.92) c.material.color.setHex(0x475569);
+        else c.material.color.setHex(0x38bdf8);
+      });
+    });
+  }
+
+  // SCENE 6: Dual Mode — Word2Vec 3D Semantic Space OR Autoencoder Hourglass
+  else if (idx === 5) {
+    camTargetRadius = 10.5; camTargetPhi = 1.25;
+    if (state.mod5Mode === 'word2vec') {
+      const pts = [
+        { p: new THREE.Vector3(-2.2, 1.5, 0.6), c: 0xf59e0b }, // King
+        { p: new THREE.Vector3(-2.2, -1.2, 0.6), c: 0x38bdf8 }, // Man
+        { p: new THREE.Vector3(2.2, -1.2, -0.6), c: 0x10b981 }, // Woman
+        { p: new THREE.Vector3(2.2, 1.5, -0.6), c: 0xe0522b }  // Queen
+      ];
+      pts.forEach(pt => {
+        const s = new THREE.Mesh(
+          new THREE.SphereGeometry(0.4, 24, 24),
+          new THREE.MeshStandardMaterial({ color: pt.c, emissive: pt.c, emissiveIntensity: 0.45 })
+        );
+        s.position.copy(pt.p);
+        activeGroup.add(s);
+      });
+      // Parallelogram edges showing vector arithmetic
+      const pairs = [[0,1],[1,2],[2,3],[0,3]];
+      pairs.forEach(([a,b]) => {
+        const g = new THREE.BufferGeometry().setFromPoints([pts[a].p, pts[b].p]);
+        activeGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x94a3b8 })));
+      });
+      sceneAnimators.push(t => { activeGroup.rotation.y = t * 0.22; });
+    } else {
+      // Autoencoder 3D Hourglass
+      const enc = new THREE.Mesh(
+        new THREE.ConeGeometry(2.2, 3.2, 24, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+      );
+      enc.rotation.z = -Math.PI / 2;
+      enc.position.x = -1.7;
+      activeGroup.add(enc);
+
+      const dec = new THREE.Mesh(
+        new THREE.ConeGeometry(2.2, 3.2, 24, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xe0522b, wireframe: true })
+      );
+      dec.rotation.z = Math.PI / 2;
+      dec.position.x = 1.7;
+      activeGroup.add(dec);
+
+      const zCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55, 1),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.6 })
+      );
+      activeGroup.add(zCore);
+
+      sceneAnimators.push(t => {
+        enc.rotation.x = t * 0.4;
+        dec.rotation.x = -t * 0.4;
+        zCore.rotation.y = t * 1.2;
+      });
+    }
+  }
+
+  // SCENE 7: Calm Orbital Knowledge Sphere (5 Module Rings)
+  else {
+    camTargetRadius = 11.0; camTargetPhi = 1.2;
+    const sphere = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.5, 2),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, wireframe: true })
+    );
+    activeGroup.add(sphere);
+
+    const ringCols = [0x38bdf8, 0xe0522b, 0xf59e0b, 0x10b981, 0xa855f7];
+    const rings = ringCols.map((c, i) => {
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(2.3 + i * 0.48, 0.028, 12, 96),
+        new THREE.MeshBasicMaterial({ color: c })
+      );
+      r.rotation.x = i * 0.45;
+      r.rotation.y = i * 0.35;
+      activeGroup.add(r);
+      return r;
+    });
+
+    sceneAnimators.push(t => {
+      sphere.rotation.y = t * 0.25;
+      rings.forEach((r, i) => {
+        r.rotation.z = t * (0.18 + i * 0.05) * (i % 2 === 0 ? 1 : -1);
+      });
+    });
+  }
+}
+
+function animate3D(now) {
+  requestAnimationFrame(animate3D);
+  const t = now * 0.001;
+  if (!isDragging && state.mode === 'documentary') {
+    camTargetTheta += 0.0022;
+  }
+  camTheta += (camTargetTheta - camTheta) * 0.06;
+  camPhi += (camTargetPhi - camPhi) * 0.06;
+  camRadius += (camTargetRadius - camRadius) * 0.06;
+
+  camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+  camera.position.y = camRadius * Math.cos(camPhi);
+  camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+  camera.lookAt(0, 0, 0);
+
+  if (starField) starField.rotation.y = t * 0.015;
+  sceneAnimators.forEach(fn => fn(t));
+  renderer.render(threeScene, camera);
+}
+
+/* Graceful 2D Canvas Fallback if WebGL is unavailable */
+function initFallback2D(canvas) {
+  const ctx = canvas.getContext('2d');
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const t = now * 0.001;
+    ctx.fillStyle = '#07090e';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(56,189,248,0.28)' : 'rgba(224,82,43,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.arc(cx, cy, 80 + i * 38 + Math.sin(t + i) * 10, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================================
+   6. INTERACTIVE SIMULATION PANELS (SCENES 2–7)
+   ============================================================================ */
+function computeSoftmax(arr) {
+  const max = Math.max(...arr);
+  const exps = arr.map(v => Math.exp(v - max));
+  const sum = exps.reduce((a, b) => a + b, 0);
+  return exps.map(e => e / sum);
+}
+
+const BP_STEPS = [
+  'Initial: x=[-1,1], t=+1, α=0.3, Bipolar Sigmoid.\nv01=0.2, v11=0.5, v21=-0.1 | v02=0.4, v12=-0.6, v22=0.7\nw0=0.3, w1=-0.4, w2=0.2',
+  'Step 1 (Hidden Forward):\nz_in1 = 0.2 + 0.5(-1) + (-0.1)(1) = -0.4 → z1 = -0.1974\nz_in2 = 0.4 + (-0.6)(-1) + 0.7(1) = 1.7 → z2 = 0.6909',
+  'Step 2 (Output Forward):\ny_in = 0.3 + (-0.4)(-0.1974) + 0.2(0.6909) = 0.5172\ny = f(0.5172) = 0.2529',
+  'Step 3 (Output Error Signal):\nf′(y_in) = 0.5(1 − 0.2529²) = 0.4680\nδ_k = (1 − 0.2529) × 0.4680 = 0.3496',
+  'Step 4 (Update Output Weights):\nw1_new = -0.4207 | w2_new = 0.2724 | w0_new = 0.4049',
+  'Step 5 (Hidden Error Signals):\nδ_in1 = -0.1398 → δ1 = -0.0672\nδ_in2 = 0.0699 → δ2 = 0.0183',
+  'Step 6 (Updated Hidden Weights):\nv11_new = 0.5202 | v21_new = -0.1202 | v01_new = 0.1798\nv12_new = -0.6055 | v22_new = 0.7055 | v02_new = 0.4055'
+];
+
+function renderSimPanel() {
+  const panel = document.getElementById('sim-panel');
+  const idx = state.sceneIdx;
+
+  if (idx === 0) {
+    panel.className = 'empty';
+    panel.innerHTML = '';
+    return;
+  }
+  panel.className = '';
+
+  if (idx === 1) {
+    const c = state.complexity;
+    const trainErr = Math.max(0.03, 0.85 * Math.exp(-0.36 * c)).toFixed(3);
+    const valErr = (0.14 + 0.022 * Math.pow(c - 4.5, 2)).toFixed(3);
+    const regime = c < 3.2 ? 'UNDERFITTING (High Bias)' : c > 6.5 ? 'OVERFITTING (High Variance)' : 'OPTIMAL GENERALIZATION';
+    const col = c < 3.2 ? 'var(--amber)' : c > 6.5 ? 'var(--terracotta)' : 'var(--emerald)';
+    panel.innerHTML = `
+      <div class="sim-title"><span>BIAS–VARIANCE LAB</span><span>Q3 · Q11(b)</span></div>
+      <div class="sim-group">
+        <div class="sim-label"><span>Model Complexity</span><span>${c.toFixed(1)} / 10</span></div>
+        <input type="range" class="sim-slider" min="1" max="10" step="0.1" value="${c}" oninput="state.complexity=parseFloat(this.value);renderSimPanel();">
+      </div>
+      <div class="sim-readout">
+        <div style="color:${col};font-weight:600;margin-bottom:0.4rem;">● ${regime}</div>
+        <div>Training Error: <strong>${trainErr}</strong></div>
+        <div>Validation Error: <strong>${valErr}</strong></div>
+      </div>
+    `;
+  } else if (idx === 2) {
+    panel.innerHTML = `
+      <div class="sim-title"><span>MLP &amp; BACKPROP SOLVER</span><span>Q4 · Q14(a)</span></div>
+      <div class="sim-btn-row">
+        <button class="sim-btn ${state.xorWarp ? 'active' : ''}" onclick="state.xorWarp=!state.xorWarp;renderSimPanel();">
+          ${state.xorWarp ? '✓ XOR 3D Space Warped' : 'Toggle XOR 3D Space Warp'}
+        </button>
+      </div>
+      <div class="sim-label"><span>Q14(a) Backprop Step (${state.bpStep}/6)</span></div>
+      <div class="sim-btn-row">
+        <button class="sim-btn" onclick="state.bpStep=Math.max(0,state.bpStep-1);renderSimPanel();">◀ Prev Step</button>
+        <button class="sim-btn accent" onclick="state.bpStep=(state.bpStep+1)%7;renderSimPanel();">Next Step ▶</button>
+      </div>
+      <div class="sim-readout" style="white-space:pre-line;">${BP_STEPS[state.bpStep]}</div>
+    `;
+  } else if (idx === 3) {
+    const pPerK = state.cnnK * state.cnnK * state.cnnC + 1;
+    const totalP = pPerK * state.cnnN;
+    const outDim = Math.floor((state.cnnIn - state.cnnK + 2 * state.cnnP) / state.cnnS) + 1;
+    const probs = computeSoftmax(state.softmaxVals);
+    panel.innerHTML = `
+      <div class="sim-title"><span>CNN &amp; SOFTMAX LAB</span><span>Q15(a–b)</span></div>
+      <div class="sim-grid-2">
+        <div class="sim-input-wrap"><label>Input (H=W)</label><input class="sim-input" type="number" value="${state.cnnIn}" onchange="state.cnnIn=+this.value||112;renderSimPanel();"></div>
+        <div class="sim-input-wrap"><label>Channels</label><input class="sim-input" type="number" value="${state.cnnC}" onchange="state.cnnC=+this.value||3;renderSimPanel();"></div>
+        <div class="sim-input-wrap"><label>Kernel K</label><input class="sim-input" type="number" value="${state.cnnK}" onchange="state.cnnK=+this.value||5;renderSimPanel();"></div>
+        <div class="sim-input-wrap"><label>Filters N</label><input class="sim-input" type="number" value="${state.cnnN}" onchange="state.cnnN=+this.value||64;renderSimPanel();"></div>
+        <div class="sim-input-wrap"><label>Stride S</label><input class="sim-input" type="number" value="${state.cnnS}" onchange="state.cnnS=Math.max(1,+this.value||1);renderSimPanel();"></div>
+        <div class="sim-input-wrap"><label>Padding P</label><input class="sim-input" type="number" value="${state.cnnP}" onchange="state.cnnP=Math.max(0,+this.value||0);renderSimPanel();"></div>
+      </div>
+      <div class="sim-readout" style="margin-bottom:0.75rem;">
+        Params/Kernel: <strong>${pPerK}</strong> &middot; Total: <strong style="color:var(--amber);">${totalP.toLocaleString()}</strong><br>
+        Output Volume: <strong style="color:var(--cyan);">${outDim} × ${outDim} × ${state.cnnN}</strong>
+      </div>
+      <div class="sim-label"><span>Q15(b) Softmax X = [${state.softmaxVals.join(', ')}]</span></div>
+      ${state.softmaxVals.map((v, i) => `
+        <div class="bar-row">
+          <span style="width:28px;">x=${v}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${(probs[i]*100).toFixed(1)}%"></div></div>
+          <span style="width:46px;text-align:right;">${(probs[i]*100).toFixed(2)}%</span>
+        </div>
+      `).join('')}
+    `;
+  } else if (idx === 4) {
+    const status = state.lstmMode
+      ? 'LSTM CELL HIGHWAY: Stable Additive Flow'
+      : state.rnnNorm < 0.92 ? 'VANISHING GRADIENT (||W|| < 1)'
+      : state.rnnNorm > 1.08 ? 'EXPLODING GRADIENT (||W|| > 1)' : 'BALANCED EIGENVALUE (||W|| ≈ 1)';
+    panel.innerHTML = `
+      <div class="sim-title"><span>BPTT &amp; LSTM LAB</span><span>Q17 · Q18</span></div>
+      <div class="sim-group">
+        <div class="sim-label"><span>Weight Eigenvalue ||W||</span><span>${state.rnnNorm.toFixed(2)}</span></div>
+        <input type="range" class="sim-slider" min="0.5" max="1.5" step="0.02" value="${state.rnnNorm}" oninput="state.rnnNorm=parseFloat(this.value);renderSimPanel();">
+      </div>
+      <div class="sim-btn-row">
+        <button class="sim-btn ${state.lstmMode ? 'active' : ''}" onclick="state.lstmMode=!state.lstmMode;renderSimPanel();">
+          ${state.lstmMode ? '✓ LSTM Cell State Highway ON' : 'Enable LSTM Cell State Highway'}
+        </button>
+      </div>
+      <div class="sim-readout">${status}</div>
+    `;
+  } else if (idx === 5) {
+    panel.innerHTML = `
+      <div class="sim-title"><span>MODULE 5 3D MODE</span><span>Q10 · Q19</span></div>
+      <div class="sim-btn-row">
+        <button class="sim-btn ${state.mod5Mode === 'word2vec' ? 'active' : ''}" onclick="state.mod5Mode='word2vec';buildSceneGeometry(5);renderSimPanel();">Word2Vec Space</button>
+        <button class="sim-btn ${state.mod5Mode === 'autoencoder' ? 'active' : ''}" onclick="state.mod5Mode='autoencoder';buildSceneGeometry(5);renderSimPanel();">Autoencoder</button>
+      </div>
+      <div class="sim-readout">
+        ${state.mod5Mode === 'word2vec'
+          ? '3D Parallelogram: vec(King) − vec(Man) + vec(Woman) ≈ vec(Queen).'
+          : '3D Hourglass: Encoder compresses x → bottleneck z → Decoder reconstructs x̂.'}
+      </div>
+    `;
+  } else {
+    panel.innerHTML = `
+      <div class="sim-title"><span>EXAM ARCHIVE</span><span>100 MARKS</span></div>
+      <div class="sim-readout" style="margin-bottom:0.7rem;">
+        Complete solved KTU CST 384 Model Question Paper: 10 Part A + 10 Part B questions + CO–PO mapping.
+      </div>
+      <button class="btn-primary" style="width:100%;padding:0.7rem;" onclick="openModal('modal-vault')">📘 Open Solved Exam Vault</button>
+    `;
+  }
+}
+
+/* ============================================================================
+   7. NAVIGATION, HUD, MODALS, TRANSCRIPT EXPORT & EXAM VAULT
+   ============================================================================ */
+function goToScene(sIdx, bIdx = 0) {
+  const changedScene = (sIdx !== state.sceneIdx);
+  state.sceneIdx = Math.max(0, Math.min(SCENES.length - 1, sIdx));
+  state.beatIdx = Math.max(0, Math.min(SCENES[state.sceneIdx].beats.length - 1, bIdx));
+
+  const sc = SCENES[state.sceneIdx];
+  const beat = sc.beats[state.beatIdx];
+
+  document.getElementById('sc-tag').textContent = `SCENE 0${sc.num} · ${sc.module}`;
+  document.getElementById('sc-title').textContent = sc.title;
+  document.getElementById('sc-desc').textContent = beat.desc;
+  document.getElementById('sc-formula').textContent = sc.formula;
+  document.getElementById('sc-cite').textContent = sc.cite;
+  document.getElementById('presenter-text').textContent = sc.notes;
+  document.getElementById('scene-counter').textContent = `${sc.num} / ${SCENES.length}`;
+
+  // Beat dots
+  const dots = document.getElementById('beat-dots');
+  dots.innerHTML = sc.beats.map((_, i) =>
+    `<div class="beat-dot ${i === state.beatIdx ? 'active' : ''}" onclick="goToScene(${state.sceneIdx},${i})"></div>`
+  ).join('');
+
+  // Update URL hash
+  history.replaceState(null, '', `#${sc.id}`);
+
+  if (changedScene) {
+    buildSceneGeometry(state.sceneIdx);
+    AudioEngine.shiftHarmony(state.sceneIdx);
+    AudioEngine.chime(330 + state.sceneIdx * 40, 0.35);
+  }
+
+  renderTimeline();
+  renderSimPanel();
+  if (state.started) speakCurrentBeat();
+}
+
+function renderTimeline() {
+  const tl = document.getElementById('timeline-bar');
+  tl.innerHTML = SCENES.map((s, i) => {
+    const cls = i < state.sceneIdx ? 'done' : i === state.sceneIdx ? 'active' : '';
+    const fillW = i === state.sceneIdx ? ((state.beatIdx + 1) / s.beats.length * 100) : (i < state.sceneIdx ? 100 : 0);
+    return `<div class="tl-seg ${cls}" title="${s.title}" onclick="goToScene(${i},0)"><div class="tl-seg-fill" style="width:${fillW}%"></div></div>`;
+  }).join('');
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+  document.getElementById('presenter-notes').classList.toggle('open', mode === 'presenter');
+  if (mode === 'explore') {
+    state.playing = false;
+    stopNarration();
+  } else if (mode === 'documentary' && state.started) {
+    state.playing = true;
+    speakCurrentBeat();
+  }
+  updatePlayButton();
+}
+
+function updatePlayButton() {
+  const btn = document.getElementById('btn-play');
+  btn.textContent = state.playing ? '⏸ Pause' : '▶ Play';
+  btn.classList.toggle('active', state.playing);
+}
+
+function togglePlay() {
+  state.playing = !state.playing;
+  updatePlayButton();
+  if (state.playing) speakCurrentBeat();
+  else stopNarration();
+}
+
+function openModal(id) {
+  closeModals();
+  document.getElementById(id).classList.add('open');
+  if (id === 'modal-overview') renderOverview();
+  if (id === 'modal-transcript') renderTranscript('');
+  if (id === 'modal-vault') renderVault('all', '');
+}
+
+function closeModals() {
+  document.querySelectorAll('.overlay-modal').forEach(m => m.classList.remove('open'));
+}
+
+function renderOverview() {
+  document.getElementById('overview-grid').innerHTML = SCENES.map((s, i) => `
+    <div class="overview-card ${i === state.sceneIdx ? 'current' : ''}" onclick="closeModals();goToScene(${i},0);">
+      <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--amber);margin-bottom:0.3rem;">SCENE 0${s.num} · ${s.module}</div>
+      <div style="font-family:var(--font-heading);font-weight:700;font-size:1rem;margin-bottom:0.4rem;">${s.title}</div>
+      <div style="font-family:var(--font-serif);font-size:0.85rem;color:var(--text-dim);">${s.beats[0].desc}</div>
+    </div>
+  `).join('');
+}
+
+function renderTranscript(query) {
+  const q = query.trim().toLowerCase();
+  const list = document.getElementById('transcript-list');
+  const items = [];
+  SCENES.forEach((s, si) => {
+    s.beats.forEach((b, bi) => {
+      if (!q || b.narration.toLowerCase().includes(q) || s.title.toLowerCase().includes(q)) {
+        items.push(`
+          <div class="transcript-item" onclick="closeModals();goToScene(${si},${bi});">
+            <div style="font-family:var(--font-mono);font-size:0.68rem;color:var(--cyan);margin-bottom:0.3rem;">SCENE 0${s.num} · BEAT ${bi+1} — ${s.title}</div>
+            <div style="font-family:var(--font-serif);font-size:0.94rem;color:#e2e8f0;line-height:1.55;">${b.narration}</div>
+          </div>
+        `);
+      }
+    });
+  });
+  list.innerHTML = items.join('') || '<div style="color:var(--text-dim);font-family:var(--font-mono);font-size:0.8rem;">No matching transcript segments.</div>';
+}
+
+function downloadFile(filename, content) {
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function buildSubtitles(format) {
+  let out = format === 'vtt' ? 'WEBVTT\n\n' : '';
+  let t = 0, idx = 1;
+  const fmt = (sec, sep) => {
+    const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const s = String(Math.floor(sec % 60)).padStart(2, '0');
+    return `${h}:${m}:${s}${sep}000`;
+  };
+  SCENES.forEach(sc => {
+    sc.beats.forEach(b => {
+      const dur = Math.max(8, Math.round(b.narration.split(/\s+/).length / 2.3));
+      if (format === 'txt') {
+        out += `[Scene ${sc.num}: ${sc.title}]\n${b.narration}\n\n`;
+      } else {
+        const sep = format === 'srt' ? ',' : '.';
+        if (format === 'srt') out += `${idx++}\n`;
+        out += `${fmt(t, sep)} --> ${fmt(t + dur, sep)}\n${b.narration}\n\n`;
+      }
+      t += dur;
+    });
+  });
+  return out;
+}
+
+let vaultFilter = 'all';
+function renderVault(filter, query) {
+  vaultFilter = filter;
+  const q = query.trim().toLowerCase();
+  const list = document.getElementById('vault-list');
+  const filtered = EXAM_VAULT.filter(item => {
+    const matchF = filter === 'all' || item.part === filter;
+    const matchQ = !q || item.q.toLowerCase().includes(q) || item.a.toLowerCase().includes(q) || item.id.toLowerCase().includes(q);
+    return matchF && matchQ;
+  });
+  list.innerHTML = filtered.map(item => `
+    <div class="vault-card">
+      <div class="vault-q"><span class="vault-badge">${item.id} · ${item.marks}</span>${item.q}</div>
+      <div class="vault-a">${item.a}</div>
+    </div>
+  `).join('') || '<div style="color:var(--text-dim);font-family:var(--font-mono);font-size:0.8rem;">No matching questions found.</div>';
+}
+
+function toggleBlackout() {
+  document.getElementById('blackout').classList.toggle('open');
+}
+
+/* ============================================================================
+   8. EVENT LISTENERS, AUTO-HIDING HUD & INITIALIZATION
+   ============================================================================ */
+function startApp(mode, openVaultImmediately = false) {
+  state.started = true;
+  AudioEngine.init();
+  AudioEngine.resume();
+  document.getElementById('launch-screen').classList.add('hidden');
+  setMode(mode);
+  if (mode === 'documentary') {
+    state.playing = true;
+    updatePlayButton();
+    speakCurrentBeat();
+  }
+  if (openVaultImmediately) openModal('modal-vault');
+}
+
+// Auto-hide HUD on inactivity
+let hudTimer = null;
+function wakeHUD() {
+  document.body.classList.remove('hud-hidden');
+  if (hudTimer) clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    if (state.started && state.playing && !document.querySelector('.overlay-modal.open')) {
+      document.body.classList.add('hud-hidden');
+    }
+  }, 4500);
+}
+['mousemove', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, wakeHUD, { passive: true }));
+
+// Presenter elapsed timer
+setInterval(() => {
+  if (state.started) {
+    state.presenterSeconds++;
+    const m = String(Math.floor(state.presenterSeconds / 60)).padStart(2, '0');
+    const s = String(state.presenterSeconds % 60).padStart(2, '0');
+    document.getElementById('presenter-timer').textContent = `${m}:${s}`;
+  }
+}, 1000);
+
+window.addEventListener('DOMContentLoaded', () => {
+  init3DEngine();
+
+  // Check URL hash deep link (#scene-1 .. #scene-7)
+  const hashIdx = SCENES.findIndex(s => `#${s.id}` === window.location.hash);
+  goToScene(hashIdx >= 0 ? hashIdx : 0, 0);
+
+  // Launch buttons
+  document.getElementById('btn-start-doc').onclick = () => startApp('documentary');
+  document.getElementById('btn-start-explore').onclick = () => startApp('explore');
+  document.getElementById('btn-start-vault').onclick = () => startApp('explore', true);
+
+  // Mode buttons
+  document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+  // Playback buttons
+  document.getElementById('btn-play').onclick = togglePlay;
+  document.getElementById('btn-prev').onclick = () => goToScene(state.sceneIdx - 1, 0);
+  document.getElementById('btn-next').onclick = () => goToScene(state.sceneIdx + 1, 0);
+  document.getElementById('btn-restart').onclick = () => goToScene(state.sceneIdx, 0);
+
+  document.getElementById('btn-voice').onclick = e => {
+    state.voiceEnabled = !state.voiceEnabled;
+    e.currentTarget.classList.toggle('active', state.voiceEnabled);
+    if (!state.voiceEnabled) stopNarration();
+    else if (state.playing) speakCurrentBeat();
+  };
+
+  document.getElementById('btn-sub').onclick = e => {
+    state.subtitlesEnabled = !state.subtitlesEnabled;
+    e.currentTarget.classList.toggle('active', state.subtitlesEnabled);
+    document.getElementById('subtitle-bar').classList.toggle('hidden', !state.subtitlesEnabled);
+  };
+
+  document.getElementById('btn-mute').onclick = e => {
+    AudioEngine.setMute(!state.masterMuted);
+    e.currentTarget.classList.toggle('active', !state.masterMuted);
+    e.currentTarget.textContent = state.masterMuted ? '🔇' : '🔊';
+  };
+
+  document.getElementById('vol-amb').oninput = e => AudioEngine.setAmbVolume(parseFloat(e.target.value));
+  document.getElementById('speed-select').onchange = e => {
+    state.speed = parseFloat(e.target.value);
+    if (state.playing) speakCurrentBeat();
+  };
+
+  document.getElementById('btn-fs').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+    else document.exitFullscreen().catch(() => {});
+  };
+
+  // Modal triggers
+  document.getElementById('btn-overview').onclick = () => openModal('modal-overview');
+  document.getElementById('btn-transcript').onclick = () => openModal('modal-transcript');
+  document.getElementById('btn-vault').onclick = () => openModal('modal-vault');
+  document.getElementById('btn-help').onclick = () => openModal('modal-help');
+
+  document.getElementById('transcript-search').oninput = e => renderTranscript(e.target.value);
+  document.getElementById('dl-txt').onclick = () => downloadFile('CST384_Transcript.txt', buildSubtitles('txt'));
+  document.getElementById('dl-srt').onclick = () => downloadFile('CST384_Subtitles.srt', buildSubtitles('srt'));
+  document.getElementById('dl-vtt').onclick = () => downloadFile('CST384_Subtitles.vtt', buildSubtitles('vtt'));
+
+  document.getElementById('vault-search').oninput = e => renderVault(vaultFilter, e.target.value);
+  document.querySelectorAll('#vault-tabs .sim-btn').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#vault-tabs .sim-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      renderVault(b.dataset.filter, document.getElementById('vault-search').value);
+    };
+  });
+
+  // Keyboard Shortcuts
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'ArrowRight') goToScene(state.sceneIdx + 1, 0);
+    else if (e.key === 'ArrowLeft') goToScene(state.sceneIdx - 1, 0);
+    else if (k === 'r') goToScene(state.sceneIdx, 0);
+    else if (k === 'v') document.getElementById('btn-voice').click();
+    else if (k === 'c') document.getElementById('btn-sub').click();
+    else if (k === 'm') document.getElementById('btn-mute').click();
+    else if (k === 'f') document.getElementById('btn-fs').click();
+    else if (k === 'o') openModal('modal-overview');
+    else if (k === 't') openModal('modal-transcript');
+    else if (k === 'e') openModal('modal-vault');
+    else if (k === 'n') setMode(state.mode === 'presenter' ? 'explore' : 'presenter');
+    else if (k === 'b') toggleBlackout();
+    else if (k === 'h' || e.key === '?') openModal('modal-help');
+    else if (e.key === 'Escape') closeModals();
+  });
+});
+</script>
+
+<!-- Persistent Author Footer -->
+<footer class="author-footer">
+  <span>CST 384 — Concepts in Deep Learning | Complete Documentary</span>
+  <span class="author-name">Jane Rose NF, Asst Prof, CSE</span>
+</footer>
+</body>
+</html>
